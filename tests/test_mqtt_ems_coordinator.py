@@ -365,3 +365,13 @@ async def test_nothing_is_restored_from_the_store(coordinator):
     await coordinator.async_setup()
 
     assert dict(coordinator.data) == {}
+
+
+async def test_control_setpoint_skipped_during_hot_water(coordinator, monkeypatch):
+    calls = _commands(monkeypatch, coordinator)
+    coordinator.data.update({"dhw/tapwateractive": "on"})
+
+    await coordinator.async_set_control_setpoint(42.0)
+
+    assert calls == []
+    assert coordinator._requested_setpoint == 42.0

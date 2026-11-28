@@ -159,6 +159,12 @@ class SatEmsMqttCoordinator(SatMqttCoordinator):
         return [DATA_BOILER_DATA]
 
     async def async_set_control_setpoint(self, value: float) -> None:
+        # If the boiler is actively producing Domestic Hot Water (ACS),
+        # do not interfere with the flow temperature setpoint.
+        if self.hot_water_active:
+            await super().async_set_control_setpoint(value)
+            return
+
         await self._publish_command(f'{{"cmd": "selflowtemp", "value": {0 if value <= MINIMUM_SETPOINT else int(round(value))}}}')
 
         await super().async_set_control_setpoint(value)
