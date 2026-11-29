@@ -39,6 +39,8 @@ class SatEmsMqttCoordinator(SatMqttCoordinator):
     """Class to manage to fetch data from an EMS-ESP gateway using MQTT."""
 
     _requested_maximum_power: Optional[int] = None
+    _releasing: bool = False
+    _DHW_ACTIVITY_KEYS = (DATA_DHW_ACTIVE, f"dhw/{DATA_DHW_ACTIVE}", f"dhw/{DATA_DHW_CHARGING}", f"dhw{DATA_DHW_CHARGING}")
 
     @staticmethod
     def _is_on(value: Any) -> bool:
@@ -73,9 +75,13 @@ class SatEmsMqttCoordinator(SatMqttCoordinator):
         return self._is_on(self.data.get(DATA_FLAME_ACTIVE))
 
     @property
+    def _hot_water_producing(self) -> bool:
+        """Return whether DHW production is actively reported, ignoring the enable flag."""
+        return any(self._is_on(self.data.get(key)) for key in self._DHW_ACTIVITY_KEYS)
+
+    @property
     def hot_water_active(self) -> bool:
-        activity_keys = (DATA_DHW_ACTIVE, f"dhw/{DATA_DHW_ACTIVE}", f"dhw/{DATA_DHW_CHARGING}", f"dhw{DATA_DHW_CHARGING}")
-        activity = [self.data.get(key) for key in activity_keys if self.data.get(key) is not None]
+        activity = [self.data.get(key) for key in self._DHW_ACTIVITY_KEYS if self.data.get(key) is not None]
 
         if activity:
             return any(self._is_on(value) for value in activity)
@@ -160,8 +166,8 @@ class SatEmsMqttCoordinator(SatMqttCoordinator):
 
     async def async_set_control_setpoint(self, value: float) -> None:
         # If the boiler is actively producing Domestic Hot Water (ACS),
-        # do not interfere with the flow temperature setpoint.
-        if self.hot_water_active:
+        # do not interfere with the flow temperature setpoint unless releasing.
+        if self._hot_water_producing and not self._releasing:
             await super().async_set_control_setpoint(value)
             return
 
@@ -186,8 +192,11 @@ class SatEmsMqttCoordinator(SatMqttCoordinator):
     async def _async_release(self) -> None:
         """Switch heating off, always writing the maximum power back."""
         self._requested_maximum_power = None
-
-        await super()._async_release()
+        self._releasing = True
+        try:
+            await super()._async_release()
+        finally:
+            self._releasing = False
 
     async def _async_keep_released(self) -> None:
         """Repeat the off setpoint, as EMS boilers drop a flow setpoint that is not refreshed."""
