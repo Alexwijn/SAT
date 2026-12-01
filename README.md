@@ -459,8 +459,15 @@ Import them via Settings → Automations & scenes → Blueprints → Import blue
 > [!TIP]
 > For more in depth review of SAT and real time observations you can read this [excellent discussion post](https://github.com/Alexwijn/SAT/discussions/40) from @critictidier.
 
-## Stargazers over time
-[![Stargazers over time](https://starchart.cc/Alexwijn/SAT.svg?variant=adaptive)](https://starchart.cc/Alexwijn/SAT)
+## Star History
+
+<a href="https://www.star-history.com/?repos=alexwijn%2Fsat&type=date&legend=top-left">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=alexwijn/sat&type=date&theme=dark&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=alexwijn/sat&type=date&legend=top-left" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=alexwijn/sat&type=date&legend=top-left" />
+ </picture>
+</a>
 
 <!-- Badges -->
 
