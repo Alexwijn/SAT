@@ -2,6 +2,7 @@ import logging
 import threading
 from collections import deque
 from dataclasses import dataclass, replace
+from math import floor
 from statistics import median
 from typing import Deque, Mapping, Optional
 
@@ -11,7 +12,7 @@ from homeassistant.util import dt as dt_util
 
 from .entry_data import SatConfig
 from .helpers import clamp, timestamp, weighted_median
-from .types import HeatingCurveConfidence, HeatingCurveRecommendation, HeatingSystem
+from .types import HeatingCurveConfidence, HeatingCurveRecommendation, HeatingSystem, NightWind
 from .wind import WindHistory, WindReading
 from .wind_sensitivity import WindDay
 
@@ -35,6 +36,15 @@ RECOMMENDATION_HOLD_TOLERANCE = 0.2
 RECOMMENDATION_MINIMUM_STEP_LIMIT = 0.5
 RECOMMENDATION_RELATIVE_STEP_LIMIT = 0.5
 RECOMMENDATION_AGREEMENT_THRESHOLD = 2 / 3
+
+FLOW_ERROR_WINDOW_SECONDS = 3 * 24 * 60 * 60
+
+NIGHT_BAND_COUNT = 8
+NIGHT_BIAS_MEMORY_SAMPLES = 1440
+NIGHT_BAND_WIDTH_CELSIUS = 4.0
+NIGHT_LOWEST_BAND_EDGE_CELSIUS = -12.0
+NIGHT_STORM_WIND_SPEED = 29.0
+NIGHT_BREEZY_WIND_SPEED = 12.0
 
 MINIMUM_COEFFICIENT = 0.1
 MAXIMUM_COEFFICIENT = 12.0
@@ -90,11 +100,62 @@ class HeatingCurveAdviceSample:
     timestamp: float
     correction: float
     wind: Optional[WindReading] = None
+    outside_temperature: Optional[float] = None
 
     @property
     def coefficient_delta(self) -> float:
         """Return the coefficient change that would absorb this correction into the curve."""
         return 4 * self.correction / self.shape
+
+
+@dataclass(frozen=True, slots=True)
+class NightClass:
+    """Wind band and outside temperature band of a night class."""
+
+    band: int
+    wind: NightWind
+
+    @property
+    def key(self) -> str:
+        return f"night_{self.wind.value}_t{self.band}"
+
+    @staticmethod
+    def of(sample: HeatingCurveAdviceSample) -> Optional["NightClass"]:
+        """Return the night class of the sample's wind speed and outside temperature."""
+        if sample.wind is None or sample.outside_temperature is None:
+            return None
+
+        band = floor((sample.outside_temperature - NIGHT_LOWEST_BAND_EDGE_CELSIUS) / NIGHT_BAND_WIDTH_CELSIUS) + 1
+        return NightClass(wind=NightClass._wind(sample.wind.speed), band=min(max(band, 0), NIGHT_BAND_COUNT - 1))
+
+    @staticmethod
+    def _wind(speed: float) -> NightWind:
+        if speed >= NIGHT_STORM_WIND_SPEED:
+            return NightWind.STORM
+
+        if speed >= NIGHT_BREEZY_WIND_SPEED:
+            return NightWind.BREEZY
+
+        return NightWind.CALM
+
+
+@dataclass(frozen=True, slots=True)
+class NightClassBias:
+    """Running average flow correction of a night class and its sample count."""
+
+    value: float = 0.0
+    sample_count: int = 0
+
+    @property
+    def settled(self) -> bool:
+        return self.sample_count >= RECOMMENDATION_MINIMUM_DAILY_SAMPLES
+
+    def absorb(self, correction: float) -> "NightClassBias":
+        """Return the bias with the correction added to its running average."""
+        sample_count = self.sample_count + 1
+        weight = max(1 / sample_count, 1 / NIGHT_BIAS_MEMORY_SAMPLES)
+
+        return NightClassBias(value=self.value + weight * (correction - self.value), sample_count=sample_count)
 
 
 @dataclass(frozen=True, slots=True)
@@ -115,10 +176,12 @@ class HeatingCurveAdvice:
     sample_count: int
     sample_days: int
     median_correction: Optional[float]
+    median_raw_correction: Optional[float]
     estimated_coefficient: Optional[float]
     suggested_coefficient: Optional[float]
     daily_coefficients: Mapping[str, float]
     daily_wind_speeds: Mapping[str, float]
+    night_class_biases: Mapping[str, float]
     wind_days: list[WindDay]
 
 
@@ -144,9 +207,11 @@ class HeatingCurveAdvisor:
         self._store: Optional[Store] = None
         self._hass: Optional[HomeAssistant] = None
         self._saved_at: Optional[float] = None
+        self._biased_until: Optional[float] = None
         self._coefficient_changed_at: Optional[float] = None
         self._lock = threading.Lock()
         self._advice: Optional[HeatingCurveAdvice] = None
+        self._biases: dict[str, NightClassBias] = {}
         self._samples: Deque[HeatingCurveAdviceSample] = deque()
 
     async def async_added_to_hass(self, hass: HomeAssistant, entry_id: str) -> None:
@@ -162,8 +227,10 @@ class HeatingCurveAdvisor:
             self._store.async_delay_save(self._data_to_save)
             return
 
+        self._biased_until = data.get("biased_until")
         self._coefficient_changed_at = data.get("coefficient_changed_at")
         self._samples = deque(self._sample_from_data(sample) for sample in data.get("samples", []))
+        self._biases = {key: NightClassBias(value=bias["value"], sample_count=bias["sample_count"]) for key, bias in data.get("biases", {}).items()}
 
         self._prune(timestamp())
         self._advice = None
@@ -180,6 +247,7 @@ class HeatingCurveAdvisor:
                 return
 
             self._samples.append(sample)
+            self._learn_biases(sample.timestamp)
             self._prune(sample.timestamp)
             self._advice = None
 
@@ -218,6 +286,22 @@ class HeatingCurveAdvisor:
 
         return round(clamp(self._coefficient + sample.coefficient_delta, MINIMUM_COEFFICIENT, MAXIMUM_COEFFICIENT), 2)
 
+    def _learn_biases(self, now: float) -> None:
+        """Add the corrections older than the flow error window to the biases of their night classes."""
+        cutoff = now - FLOW_ERROR_WINDOW_SECONDS
+
+        for sample in self._samples:
+            if sample.timestamp > cutoff:
+                break
+
+            if self._biased_until is not None and sample.timestamp <= self._biased_until:
+                continue
+
+            if (night_class := NightClass.of(sample)) is not None:
+                self._biases[night_class.key] = self._biases.get(night_class.key, NightClassBias()).absorb(sample.correction)
+
+            self._biased_until = sample.timestamp
+
     def _prune(self, now: float) -> None:
         while self._samples and self._samples[0].timestamp < (now - RECOMMENDATION_WINDOW_SECONDS):
             self._samples.popleft()
@@ -236,8 +320,10 @@ class HeatingCurveAdvisor:
     def _data_to_save(self) -> dict:
         return {
             "coefficient": self._coefficient,
+            "biased_until": self._biased_until,
             "coefficient_changed_at": self._coefficient_changed_at,
             "samples": [self._sample_to_data(sample) for sample in list(self._samples)],
+            "biases": {key: {"value": bias.value, "sample_count": bias.sample_count} for key, bias in dict(self._biases).items()},
         }
 
     @staticmethod
@@ -247,13 +333,22 @@ class HeatingCurveAdvisor:
         if sample.wind is not None:
             data.update({"wind_speed": sample.wind.speed, "wind_entity_id": sample.wind.entity_id})
 
+        if sample.outside_temperature is not None:
+            data["outside_temperature"] = sample.outside_temperature
+
         return data
 
     @staticmethod
     def _sample_from_data(data: dict) -> HeatingCurveAdviceSample:
         wind = WindReading(speed=data["wind_speed"], entity_id=data["wind_entity_id"]) if data.get("wind_speed") is not None else None
 
-        return HeatingCurveAdviceSample(shape=data["shape"], timestamp=data["timestamp"], correction=data["correction"], wind=wind)
+        return HeatingCurveAdviceSample(
+            wind=wind,
+            shape=data["shape"],
+            timestamp=data["timestamp"],
+            correction=data["correction"],
+            outside_temperature=data.get("outside_temperature"),
+        )
 
     @property
     def advice(self) -> HeatingCurveAdvice:
@@ -289,8 +384,10 @@ class HeatingCurveAdvisor:
             confidence=self._confidence_for(len(estimates), agreeing_days / len(estimates), reliable),
             sample_count=len(samples),
             sample_days=len(estimates),
-            median_correction=self._median_correction(samples),
+            night_class_biases=self._night_class_biases(),
+            median_correction=self._median_flow_error(samples),
             estimated_coefficient=estimated_coefficient,
+            median_raw_correction=self._median_raw_correction(samples),
             suggested_coefficient=self._suggested_for(recommendation, estimated_coefficient),
             daily_coefficients=self._daily_coefficients(estimates),
             daily_wind_speeds=self._daily_wind_speeds(estimates),
@@ -302,21 +399,45 @@ class HeatingCurveAdvisor:
             recommendation=HeatingCurveRecommendation.INSUFFICIENT_SAMPLES,
             confidence=None,
             sample_count=len(samples),
-            sample_days=len(estimates),
-            median_correction=self._median_correction(samples),
-            estimated_coefficient=estimated_coefficient,
             suggested_coefficient=None,
+            sample_days=len(estimates),
+            night_class_biases=self._night_class_biases(),
+            median_correction=self._median_flow_error(samples),
+            estimated_coefficient=estimated_coefficient,
+            median_raw_correction=self._median_raw_correction(samples),
             daily_coefficients=self._daily_coefficients(estimates),
             daily_wind_speeds=self._daily_wind_speeds(estimates),
             wind_days=self._wind_days(estimates),
         )
 
     @staticmethod
-    def _median_correction(samples: list[HeatingCurveAdviceSample]) -> Optional[float]:
+    def _median_raw_correction(samples: list[HeatingCurveAdviceSample]) -> Optional[float]:
         if not samples:
             return None
 
         return round(float(median(sample.correction for sample in samples)), 1)
+
+    def _median_flow_error(self, samples: list[HeatingCurveAdviceSample]) -> Optional[float]:
+        """Return the median difference between the recent corrections and the biases of their night classes."""
+        errors = [
+            sample.correction - bias.value
+            for sample in samples
+            if (self._biased_until is None or sample.timestamp > self._biased_until) and (bias := self._settled_bias(sample)) is not None
+        ]
+
+        if not errors:
+            return None
+
+        return round(float(median(errors)), 1)
+
+    def _settled_bias(self, sample: HeatingCurveAdviceSample) -> Optional[NightClassBias]:
+        if (night_class := NightClass.of(sample)) is None or (bias := self._biases.get(night_class.key)) is None or not bias.settled:
+            return None
+
+        return bias
+
+    def _night_class_biases(self) -> dict[str, float]:
+        return {key: round(bias.value, 1) for key, bias in sorted(dict(self._biases).items()) if bias.settled}
 
     def _daily_coefficients(self, estimates: Mapping[str, HeatingCurveDailyEstimate]) -> dict[str, float]:
         return {day: self._coefficient_for(estimate.coefficient_delta) for day, estimate in estimates.items()}

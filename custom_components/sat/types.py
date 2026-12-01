@@ -147,6 +147,13 @@ class HeatingCurveConfidence(str, Enum):
     HIGH = "high"
 
 
+class NightWind(StrEnum):
+    """Wind band of a night class."""
+    CALM = "calm"
+    BREEZY = "breezy"
+    STORM = "storm"
+
+
 class RelativeModulationState(str, Enum):
     """Relative modulation mode/state used for control decisions."""
     OFF = "off"

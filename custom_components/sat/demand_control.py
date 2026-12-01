@@ -764,6 +764,7 @@ class SatDemandControl:
             timestamp=now,
             wind=self.current_wind,
             correction=room.pid.output - curve_value,
+            outside_temperature=self.current_outside_temperature,
         )
 
     def _driving_room(self, now: float, temperature_state: Optional[TemperatureState]) -> Optional[DrivingRoom]:

@@ -3,9 +3,11 @@
 import asyncio
 
 from custom_components.sat.heating_curve import (
+    FLOW_ERROR_WINDOW_SECONDS,
     HeatingCurve,
     HeatingCurveAdviceSample,
     HeatingCurveAdvisor,
+    NightClass,
     RECOMMENDATION_COEFFICIENT_SETTLE_SECONDS,
     RECOMMENDATION_MINIMUM_DAILY_SAMPLES,
     RECOMMENDATION_MINIMUM_DAYS,
@@ -15,12 +17,13 @@ from custom_components.sat.heating_curve import (
     STORAGE_SAVE_INTERVAL_SECONDS,
 )
 from custom_components.sat.helpers import timestamp, weighted_median
-from custom_components.sat.types import HeatingCurveConfidence, HeatingCurveRecommendation, HeatingSystem
+from custom_components.sat.types import HeatingCurveConfidence, HeatingCurveRecommendation, HeatingSystem, NightWind
 from custom_components.sat.wind import WindHistory, WindReading
 
 DAY_SECONDS = 24 * 60 * 60
 SHAPE = HeatingCurve.calculate(21.0, 5.0)
 START = timestamp() - RECOMMENDATION_WINDOW_SECONDS + 2 * DAY_SECONDS
+RECENT = START + FLOW_ERROR_WINDOW_SECONDS + DAY_SECONDS
 
 
 def _fill(advisor: HeatingCurveAdvisor, correction: float, *, days: int = RECOMMENDATION_MINIMUM_DAYS, count: int = RECOMMENDATION_MINIMUM_SAMPLES, shape: float = SHAPE, start_day: int = 0) -> None:
@@ -84,7 +87,8 @@ def test_sustained_positive_correction_recommends_increase():
 
     assert advice.recommendation is HeatingCurveRecommendation.INCREASE
     assert advice.confidence is HeatingCurveConfidence.MEDIUM
-    assert advice.median_correction == 5.0
+    assert advice.median_correction is None
+    assert advice.median_raw_correction == 5.0
     assert advice.estimated_coefficient == round(1.8 + 4 * 5.0 / SHAPE, 1)
     assert advice.suggested_coefficient == 2.7
     assert list(advice.daily_coefficients.values()) == [advice.estimated_coefficient, advice.estimated_coefficient]
@@ -394,3 +398,106 @@ def test_mild_weather_never_earns_more_than_low_confidence():
 
     assert advice.recommendation is HeatingCurveRecommendation.INCREASE
     assert advice.confidence is HeatingCurveConfidence.LOW
+
+
+def _night(advisor: HeatingCurveAdvisor, correction: float, *, start: float, count: int = RECOMMENDATION_MINIMUM_DAILY_SAMPLES, wind_speed: float = 5.0) -> None:
+    for index in range(count):
+        advisor.record(HeatingCurveAdviceSample(
+            shape=SHAPE,
+            correction=correction,
+            outside_temperature=-2.0,
+            wind=WindReading(speed=wind_speed, entity_id="sensor.wind"),
+            timestamp=start + index * RECOMMENDATION_SAMPLE_INTERVAL_SECONDS,
+        ))
+
+
+def _night_class(outside_temperature, wind_speed):
+    wind = WindReading(speed=wind_speed, entity_id="sensor.wind") if wind_speed is not None else None
+    night_class = NightClass.of(HeatingCurveAdviceSample(shape=SHAPE, timestamp=0.0, correction=0.0, wind=wind, outside_temperature=outside_temperature))
+
+    return night_class.key if night_class is not None else None
+
+
+def test_night_class_bands():
+    assert _night_class(-12.1, 5.0) == "night_calm_t0"
+    assert _night_class(-12.0, 5.0) == "night_calm_t1"
+    assert _night_class(-2.0, 5.0) == "night_calm_t3"
+    assert _night_class(11.9, 5.0) == "night_calm_t6"
+    assert _night_class(12.0, 5.0) == "night_calm_t7"
+    assert _night_class(0.0, 11.9) == "night_calm_t4"
+    assert _night_class(0.0, 12.0) == "night_breezy_t4"
+    assert _night_class(0.0, 29.0) == "night_storm_t4"
+    assert _night_class(None, 5.0) is None
+    assert _night_class(0.0, None) is None
+    assert NightClass(wind=NightWind.STORM, band=0).key == "night_storm_t0"
+
+
+def test_flow_correction_is_measured_against_the_night_class_bias():
+    advisor = HeatingCurveAdvisor(coefficient=1.8)
+    _night(advisor, 2.3, start=START)
+    _night(advisor, 2.0, start=RECENT, count=2 * RECOMMENDATION_MINIMUM_DAILY_SAMPLES)
+
+    advice = advisor.advice
+
+    assert advice.median_correction == -0.3
+    assert advice.median_raw_correction == 2.0
+    assert advice.night_class_biases == {"night_calm_t3": 2.3}
+
+
+def test_unsettled_bias_is_not_used():
+    advisor = HeatingCurveAdvisor(coefficient=1.8)
+    _night(advisor, 2.3, start=START, count=RECOMMENDATION_MINIMUM_DAILY_SAMPLES - 1)
+    _night(advisor, 2.0, start=RECENT)
+
+    assert advisor.advice.median_correction is None
+    assert advisor.advice.night_class_biases == {}
+
+
+def test_samples_without_a_learned_class_are_left_out():
+    advisor = HeatingCurveAdvisor(coefficient=1.8)
+    _night(advisor, 2.3, start=START)
+    _night(advisor, 2.0, start=RECENT, wind_speed=20.0)
+
+    assert advisor.advice.median_correction is None
+    assert advisor.advice.night_class_biases == {"night_calm_t3": 2.3}
+
+
+def test_each_sample_feeds_the_bias_once():
+    advisor = HeatingCurveAdvisor(coefficient=1.8)
+    _night(advisor, 2.3, start=START)
+    _night(advisor, 2.0, start=RECENT)
+    _night(advisor, 2.0, start=RECENT + DAY_SECONDS)
+
+    assert advisor._biases["night_calm_t3"].sample_count == RECOMMENDATION_MINIMUM_DAILY_SAMPLES
+
+
+def test_bias_fades_out_old_corrections():
+    advisor = HeatingCurveAdvisor(coefficient=1.8)
+    span = 2000 * RECOMMENDATION_SAMPLE_INTERVAL_SECONDS
+    _night(advisor, 2.0, start=START, count=2000)
+    _night(advisor, 0.0, start=START + span, count=2000)
+    _night(advisor, 0.0, start=START + 2 * span + FLOW_ERROR_WINDOW_SECONDS, count=1)
+
+    assert 0.0 < advisor._biases["night_calm_t3"].value < 1.0
+
+
+async def test_advisor_persists_and_restores_the_night_class_biases(hass):
+    advisor = HeatingCurveAdvisor(coefficient=1.8)
+    await advisor.async_added_to_hass(hass, "entry9")
+    _night(advisor, 2.3, start=START)
+    _night(advisor, 2.0, start=RECENT)
+    await advisor._store.async_save(advisor._data_to_save())
+
+    restored = HeatingCurveAdvisor(coefficient=1.8)
+    await restored.async_added_to_hass(hass, "entry9")
+
+    assert restored._biases == advisor._biases
+    assert restored._biased_until == advisor._biased_until
+    assert restored.advice.median_correction == -0.3
+    assert {sample.outside_temperature for sample in restored._samples} == {-2.0}
+
+    changed = HeatingCurveAdvisor(coefficient=2.4)
+    await changed.async_added_to_hass(hass, "entry9")
+
+    assert changed._biases == {}
+    assert changed.advice.night_class_biases == {}

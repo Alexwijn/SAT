@@ -113,6 +113,8 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigE
             "sample_count": advice.sample_count,
             "sample_days": advice.sample_days,
             "median_correction": advice.median_correction,
+            "median_raw_correction": advice.median_raw_correction,
+            "night_class_biases": dict(advice.night_class_biases),
             "estimated_coefficient": advice.estimated_coefficient,
             "suggested_coefficient": advice.suggested_coefficient,
             "daily_coefficients": dict(advice.daily_coefficients),

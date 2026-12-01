@@ -733,6 +733,8 @@ class SatHeatingCurveRecommendationSensor(SatDemandControlEntity, SensorEntity):
             "sample_days": advice.sample_days,
             "sample_count": advice.sample_count,
             "median_flow_correction": advice.median_correction,
+            "median_raw_flow_correction": advice.median_raw_correction,
+            "night_class_biases": dict(advice.night_class_biases),
 
             "current_coefficient": self._config.pid.heating_curve_coefficient,
             "estimated_coefficient": advice.estimated_coefficient,
