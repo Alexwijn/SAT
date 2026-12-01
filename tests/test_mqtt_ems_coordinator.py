@@ -365,3 +365,31 @@ async def test_nothing_is_restored_from_the_store(coordinator):
     await coordinator.async_setup()
 
     assert dict(coordinator.data) == {}
+
+
+async def test_control_setpoint_skipped_during_hot_water(coordinator, monkeypatch):
+    calls = _commands(monkeypatch, coordinator)
+    coordinator.data.update({"dhw/tapwateractive": "on"})
+
+    await coordinator.async_set_control_setpoint(42.0)
+
+    assert calls == []
+    assert coordinator._requested_setpoint == 42.0
+
+
+async def test_control_setpoint_published_when_hot_water_only_enabled(coordinator, monkeypatch):
+    calls = _commands(monkeypatch, coordinator)
+    coordinator.data.update({DATA_DHW_ENABLE: "on"})
+
+    await coordinator.async_set_control_setpoint(42.0)
+
+    assert calls == [{"cmd": "selflowtemp", "value": 42}]
+
+
+async def test_release_publishes_off_during_hot_water(coordinator, monkeypatch):
+    calls = _commands(monkeypatch, coordinator)
+    coordinator.data.update({"dhw/tapwateractive": "on"})
+
+    await coordinator.async_release()
+
+    assert calls == [{"cmd": "selflowtemp", "value": 0}, {"cmd": "burnmaxpower", "value": 100}]
