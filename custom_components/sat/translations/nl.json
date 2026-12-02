@@ -35,9 +35,11 @@
       },
       "heating_system": {
         "data": {
+          "heat_source": "Warmtebron",
           "heating_system": "Systeem"
         },
         "data_description": {
+          "heat_source": "Kies wat de warmte opwekt. Een warmtepomp krijgt langere minimale looptijden en minder cycli per uur.",
           "heating_system": "Kies het systeem dat past bij uw warmteafgiftes."
         },
         "description": "Het kiezen van het juiste type verwarmingssysteem is belangrijk voor SAT om de temperatuur nauwkeurig te regelen en prestaties te optimaliseren. Kies de optie die overeenkomt met uw opstelling om een correcte temperatuurregeling in uw huis te verzekeren.",

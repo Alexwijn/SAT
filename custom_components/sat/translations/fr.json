@@ -35,9 +35,11 @@
       },
       "heating_system": {
         "data": {
+          "heat_source": "Source de chaleur",
           "heating_system": "Système"
         },
         "data_description": {
+          "heat_source": "Choisissez ce qui produit la chaleur. Une pompe à chaleur obtient des durées de fonctionnement minimales plus longues et moins de cycles par heure.",
           "heating_system": "Choisissez le système qui correspond à vos émetteurs de chaleur."
         },
         "description": "Sélectionner le type de système de chauffage correct est important pour que le SAT contrôle précisément la température et optimise les performances. Choisissez l'option qui correspond à votre configuration pour garantir une régulation appropriée de la température dans votre maison.",

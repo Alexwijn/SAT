@@ -231,6 +231,11 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         if entry.version < 13:
             new_options[CONF_ROOM_PRESETS] = async_migrate_room_presets(hass, entry, new_data.get(CONF_ROOMS) or [], new_options.get(CONF_ROOM_PRESETS) or {})
 
+        if entry.version < 14:
+            if new_data.get("heating_system") == "heat_pump":
+                new_data["heat_source"] = "heat_pump"
+                new_data["heating_system"] = "radiators"
+
         hass.config_entries.async_update_entry(entry, version=SatFlowHandler.VERSION, data=new_data, options=new_options)
 
     _LOGGER.info("Migration to version %s successful", entry.version)

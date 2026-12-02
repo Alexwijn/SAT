@@ -14,6 +14,7 @@ from custom_components.sat.const import (
     CONF_FLAME_ENTITY_ID,
     CONF_FLOW_TEMPERATURE_ENTITY_ID,
     CONF_FORCE_PULSE_WIDTH_MODULATION,
+    CONF_HEAT_SOURCE,
     CONF_HEATER_ENTITY_ID,
     CONF_HEATING_SYSTEM,
     CONF_INSIDE_SENSOR_ENTITY_ID,
@@ -30,7 +31,7 @@ from custom_components.sat.const import (
     OPTIONS_DEFAULTS,
 )
 from custom_components.sat.entry_data import SatConfig, SatMode
-from custom_components.sat.types import HeatingSystem
+from custom_components.sat.types import HeatSource, HeatingSystem
 from tests.const import DEFAULT_USER_DATA, make_config
 
 SENSORS = {CONF_INSIDE_SENSOR_ENTITY_ID: "sensor.inside", CONF_OUTSIDE_SENSOR_ENTITY_ID: ["weather.home"]}
@@ -167,7 +168,7 @@ async def test_entities_flow_creates_a_modulating_entry(hass):
     assert entities.flow_temperature_entity_id == "sensor.boiler_flow"
 
 
-async def test_entities_flow_with_a_heater_alone_skips_the_heating_system(hass):
+async def test_entities_flow_with_a_heater_alone_can_be_a_heat_pump(hass):
     flow = hass.config_entries.flow
 
     with patch("custom_components.sat.async_setup_entry", return_value=True):
@@ -175,6 +176,9 @@ async def test_entities_flow_with_a_heater_alone_skips_the_heating_system(hass):
         result = await flow.async_configure(result["flow_id"], {"next_step_id": "entities"})
         result = await flow.async_configure(result["flow_id"], HEATER_ENTITIES)
         result = await flow.async_configure(result["flow_id"], SENSORS)
+        assert result["step_id"] == "heating_system"
+
+        result = await flow.async_configure(result["flow_id"], {CONF_HEAT_SOURCE: HeatSource.HEAT_PUMP, CONF_HEATING_SYSTEM: HeatingSystem.UNDERFLOOR})
         assert result["step_id"] == "areas"
 
         result = await flow.async_configure(result["flow_id"], {})
@@ -183,8 +187,36 @@ async def test_entities_flow_with_a_heater_alone_skips_the_heating_system(hass):
         await hass.async_block_till_done()
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert result["data"][CONF_DEVICE] == "switch.boiler_heating"
     assert result["data"][CONF_MINIMUM_SETPOINT] == 55
+    assert result["data"][CONF_DEVICE] == "switch.boiler_heating"
+    assert result["data"][CONF_HEAT_SOURCE] == HeatSource.HEAT_PUMP
+    assert result["data"][CONF_HEATING_SYSTEM] == HeatingSystem.UNDERFLOOR
+
+
+async def test_heating_system_step_defaults_to_a_boiler(hass):
+    flow_handler = _sensors_flow(hass)
+
+    result = await flow_handler.async_step_heating_system()
+    defaults = {str(key): key.default() for key in result["data_schema"].schema}
+
+    assert defaults == {CONF_HEAT_SOURCE: HeatSource.BOILER, CONF_HEATING_SYSTEM: HeatingSystem.RADIATORS}
+
+
+async def test_switch_flow_asks_for_the_heating_system(hass):
+    flow_handler = _sensors_flow(hass)
+    flow_handler.data[CONF_MODE] = SatMode.SWITCH
+
+    result = await flow_handler.async_step_sensors(SENSORS)
+
+    assert result["step_id"] == "heating_system"
+
+
+def test_heating_system_step_describes_every_field_in_every_language():
+    for file in sorted((Path(__file__).parent.parent / "custom_components" / "sat" / "translations").glob("*.json")):
+        step = json.loads(file.read_text())["config"]["step"]["heating_system"]
+
+        assert set(step["data"]) == {CONF_HEAT_SOURCE, CONF_HEATING_SYSTEM}, file.stem
+        assert set(step["data_description"]) == {CONF_HEAT_SOURCE, CONF_HEATING_SYSTEM}, file.stem
 
 
 async def test_entities_step_requires_a_heater_or_a_setpoint(hass):

@@ -35,9 +35,11 @@
       },
       "heating_system": {
         "data": {
+          "heat_source": "Fonte de Calor",
           "heating_system": "Sistema"
         },
         "data_description": {
+          "heat_source": "Escolha o que produz o calor. Uma bomba de calor recebe tempos mínimos de funcionamento mais longos e menos ciclos por hora.",
           "heating_system": "Escolha o sistema que corresponde aos seus emissores de calor."
         },
         "description": "Selecionar o tipo correto de sistema de aquecimento é importante para que o SAT controle com precisão a temperatura e otimize o desempenho. Escolha a opção que corresponde à sua configuração para assegurar regulação adequada da temperatura em toda a sua casa.",

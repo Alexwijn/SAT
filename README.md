@@ -210,7 +210,9 @@ For more information about which other entities are available for OpenTherm plea
 > [!NOTE]
 > For better results use an Inside Temperature sensor that reports two decimals and has a refresh rate of 30 seconds.
 
-3. Heating System: Selecting the correct heating system type is important for SAT to accurately control the temperature and optimize performance. The available options are Radiators, Heat Pump, and Underfloor. Choose the option that matches your setup to ensure proper temperature regulation throughout your home.
+3. Heating System: Selecting the correct heating system type is important for SAT to accurately control the temperature and optimize performance. Choose the options that match your setup to ensure proper temperature regulation throughout your home.
+   - Heat Source: what produces the heat, a Boiler or a Heat Pump. A heat pump is given longer runs and fewer starts, see *Duty Cycles per hour* in the System Configuration tab.
+   - System: what gives the heat off to the rooms, Radiators or Underfloor.
 
 4. Areas:  
    - Thermostat: Users can add their physical thermostat. SAT will syncronize the `hvac_action` of the physical thermostat with the SAT climate entity's `hvac action`, that means if the physical thermostat doesn't require heating then the SAT climate entity `hvac_action` will remain at idle. Also the physical thermostat's room setpoint stays in sync with SAT climate entity. Moreover the physical thermostat will act as a back up if any failure to HA occurs.
@@ -248,11 +250,13 @@ The PID ON/OFF mode allows SAT to control any switch, valve, or input_boolean en
     - Inside Humidity Sensor ( Your Room Humidity sensor )
     - Wind Sensor ( Optional wind speed sensor or weather entity; when empty, the wind speed of a weather entity among the outside sensors is used )
 
-3. Areas: Same as OpenTherm configuration above.
+3. Heating System: Same as OpenTherm configuration above.
 
-4. Automatic Gains: Same as OpenTherm configuration above.
+4. Areas: Same as OpenTherm configuration above.
 
-5. Manufacturer: Same as OpenTherm configuration above.
+5. Automatic Gains: Same as OpenTherm configuration above.
+
+6. Manufacturer: Same as OpenTherm configuration above.
 
 ## Home Assistant Entities
 
@@ -265,7 +269,7 @@ This mode controls a boiler or heat pump through entities that another integrati
 
 2. Configure sensors: Same as OpenTherm configuration above.
 
-3. Heating System: Same as OpenTherm configuration above. Skipped without a Setpoint entity.
+3. Heating System: Same as OpenTherm configuration above.
 
 4. Areas: Same as OpenTherm configuration above.
 
@@ -372,7 +376,7 @@ Pick a room, tick the presets it has its own temperature for and set them. The H
 
 ## System Configuration tab:
 
-*Duty Cycles per hour*: The maximum amount of duty cycles per hour. The available options depend on the heating system type (Radiators: 3-4x, Heat Pump: 2-3x).
+*Duty Cycles per hour*: The maximum amount of duty cycles per hour. The available options depend on the heat source (Boiler: 3-4x, Heat Pump: 2-3x). With Pulse Width Modulation a boiler runs and rests for at least 3 minutes, a heat pump for at least 10 minutes, so that its compressor is not started for short runs.
 
 *Synchronize climates with mode*: Also set HVAC mode on room climates when it changes on the main SAT climate entity.
 

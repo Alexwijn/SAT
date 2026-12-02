@@ -8,7 +8,7 @@ from sentry_sdk import Client
 
 from .const import *
 from .helpers import calculate_default_maximum_setpoint, convert_time_str_to_seconds, float_value
-from .types import HeatingSystem, HeatingMode
+from .types import HeatSource, HeatingSystem, HeatingMode
 
 if TYPE_CHECKING:
     from homeassistant.core import Event, HomeAssistant
@@ -88,6 +88,7 @@ class PidConfig:
 class PwmConfig:
     cycles_per_hour: int
     duty_cycle_seconds: int
+    minimum_on_time_seconds: int
     maximum_relative_modulation: int
     force_pulse_width_modulation: bool
 
@@ -163,6 +164,10 @@ class SatConfig:
             return HeatingSystem.UNKNOWN
 
         return HeatingSystem(self.data.get(CONF_HEATING_SYSTEM, HeatingSystem.UNKNOWN))
+
+    @property
+    def heat_source(self) -> HeatSource:
+        return HeatSource(self.data.get(CONF_HEAT_SOURCE, HeatSource.BOILER))
 
     @property
     def manufacturer(self) -> Optional[str]:
@@ -287,9 +292,12 @@ class SatConfig:
 
     @property
     def pwm(self) -> PwmConfig:
+        heat_source = self.heat_source
+
         return PwmConfig(
-            cycles_per_hour=int(self.options.get(CONF_CYCLES_PER_HOUR)),
+            minimum_on_time_seconds=heat_source.minimum_on_time_seconds,
             duty_cycle_seconds=int(convert_time_str_to_seconds(self.options.get(CONF_DUTY_CYCLE))),
+            cycles_per_hour=min(int(self.options.get(CONF_CYCLES_PER_HOUR)), heat_source.maximum_cycles_per_hour),
 
             maximum_relative_modulation=int(self.options.get(CONF_MAXIMUM_RELATIVE_MODULATION)),
             force_pulse_width_modulation=bool(self.options.get(CONF_FORCE_PULSE_WIDTH_MODULATION)),

@@ -35,9 +35,11 @@
       },
       "heating_system": {
         "data": {
+          "heat_source": "Zdroj tepla",
           "heating_system": "Systém"
         },
         "data_description": {
+          "heat_source": "Vyberte, čo vyrába teplo. Tepelné čerpadlo dostane dlhšie minimálne časy chodu a menej cyklov za hodinu.",
           "heating_system": "Vyberte systém, ktorý zodpovedá vašim vykurovacím telesám."
         },
         "description": "Výber správneho typu vykurovacieho systému je pre SAT dôležitý na presné riadenie teploty a optimalizáciu výkonu. Vyberte si možnosť, ktorá zodpovedá vášmu nastaveniu, aby ste zabezpečili správnu reguláciu teploty v celom dome.",

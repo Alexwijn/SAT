@@ -76,6 +76,7 @@ def pwm() -> PWM:
     config = PwmConfig(
         cycles_per_hour=4,
         duty_cycle_seconds=780,
+        minimum_on_time_seconds=180,
         maximum_relative_modulation=100,
         force_pulse_width_modulation=False,
     )
@@ -134,6 +135,61 @@ def test_calculate_duty_cycle_ranges(pwm: PWM, ratio, flame_active, hot_water_ac
         assert off_time == pytest.approx(expected[1], abs=tolerance)
     else:
         assert (on_time, off_time) == expected
+
+
+@pytest.fixture
+def heat_pump_pwm() -> PWM:
+    config = PwmConfig(
+        cycles_per_hour=2,
+        duty_cycle_seconds=780,
+        minimum_on_time_seconds=600,
+        maximum_relative_modulation=100,
+        force_pulse_width_modulation=False,
+    )
+    return PWM(config, HeatingSystem.RADIATORS)
+
+
+@pytest.mark.parametrize(
+    "ratio, flame_active, expected",
+    [
+        (0.10, False, (0, 3600)),
+        (0.10, True, (600, 3000)),
+        (0.25, False, (600, 1800)),
+        (0.50, False, (900, 900)),
+        (0.75, False, (1800, 600)),
+        (0.95, False, (3600, 0)),
+    ],
+)
+def test_heat_pump_duty_cycle_keeps_the_minimum_on_and_off_time(heat_pump_pwm: PWM, ratio, flame_active, expected):
+    boiler_temperature = 50.0
+    heat_pump_pwm._effective_on_temperature = boiler_temperature
+
+    base_offset = heat_pump_pwm._heating_system.base_offset
+    setpoint = base_offset + ratio * (boiler_temperature - base_offset)
+
+    on_time, off_time = heat_pump_pwm._calculate_duty_cycle(setpoint, _make_device_state(flame_active=flame_active))
+
+    assert on_time == pytest.approx(expected[0], abs=1)
+    assert off_time == pytest.approx(expected[1], abs=1)
+
+
+def test_heat_pump_on_phase_lasts_the_minimum_on_time(heat_pump_pwm: PWM):
+    heat_pump_pwm.enable()
+    heat_pump_pwm._effective_on_temperature = 50.0
+
+    base_offset = heat_pump_pwm._heating_system.base_offset
+    setpoint = base_offset + 0.25 * (50.0 - base_offset)
+    device_state = _make_device_state(flame_active=True, flow_temperature=50.0)
+
+    heat_pump_pwm._last_update = 0.0
+    heat_pump_pwm.update(device_state=device_state, requested_setpoint=setpoint, timestamp=0.0)
+    assert heat_pump_pwm.status is PWMStatus.ON
+
+    heat_pump_pwm.update(device_state=device_state, requested_setpoint=setpoint, timestamp=590.0)
+    assert heat_pump_pwm.status is PWMStatus.ON
+
+    heat_pump_pwm.update(device_state=device_state, requested_setpoint=setpoint, timestamp=610.0)
+    assert heat_pump_pwm.status is PWMStatus.OFF
 
 
 def test_low_duty_residual_dhw_flame_does_not_start_cycle(pwm: PWM):

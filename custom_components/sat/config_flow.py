@@ -22,7 +22,7 @@ from .entry_data import SatConfig, SatMode
 from .helpers import calculate_default_maximum_setpoint, snake_case
 from .manufacturer import ManufacturerFactory, MANUFACTURERS
 from .presets import PRESET_TEMPERATURE_KEYS
-from .types import HeatingSystem, HeatingMode
+from .types import HeatSource, HeatingSystem, HeatingMode
 from .validators import valid_serial_device
 
 DEFAULT_NAME = "Living Room"
@@ -32,7 +32,7 @@ _LOGGER = logging.getLogger(__name__)
 
 class SatFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
     """Config flow for SAT."""
-    VERSION = 13
+    VERSION = 14
     MINOR_VERSION = 0
 
     def __init__(self):
@@ -396,17 +396,7 @@ class SatFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             if _user_input.get(CONF_WIND_SENSOR_ENTITY_ID) is None:
                 self.data[CONF_WIND_SENSOR_ENTITY_ID] = []
 
-            if self.data[CONF_MODE] in [
-                SatMode.ESPHOME,
-                SatMode.MQTT_OPENTHERM,
-                SatMode.MQTT_EMS,
-                SatMode.MQTT_OTTHING,
-                SatMode.SERIAL,
-                SatMode.SIMULATOR,
-            ] or self.data.get(CONF_SETPOINT_ENTITY_ID) is not None:
-                return await self.async_step_heating_system()
-
-            return await self.async_step_areas()
+            return await self.async_step_heating_system()
 
         return self.async_show_form(
             last_step=False,
@@ -453,6 +443,23 @@ class SatFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             step_id="heating_system",
             data_schema=vol.Schema({
                 vol.Required(
+                    CONF_HEAT_SOURCE,
+                    default=self.data.get(CONF_HEAT_SOURCE, HeatSource.BOILER),
+                ): selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=[
+                            SelectOptionDict(
+                                value=HeatSource.BOILER,
+                                label="Boiler",
+                            ),
+                            SelectOptionDict(
+                                value=HeatSource.HEAT_PUMP,
+                                label="Heat Pump",
+                            ),
+                        ]
+                    )
+                ),
+                vol.Required(
                     CONF_HEATING_SYSTEM,
                     default=self.data.get(CONF_HEATING_SYSTEM, OPTIONS_DEFAULTS[CONF_HEATING_SYSTEM]),
                 ): selector.SelectSelector(
@@ -461,10 +468,6 @@ class SatFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
                             SelectOptionDict(
                                 value=HeatingSystem.RADIATORS,
                                 label="Radiators",
-                            ),
-                            SelectOptionDict(
-                                value=HeatingSystem.HEAT_PUMP,
-                                label="Heat Pump",
                             ),
                             SelectOptionDict(
                                 value=HeatingSystem.UNDERFLOOR,
@@ -847,11 +850,12 @@ class SatOptionsFlowHandler(config_entries.OptionsFlow):
 
         schema_entries: list[tuple[Marker, Any]] = []
 
-        heating_system = self._config_entry.data.get(CONF_HEATING_SYSTEM)
+        heat_source = SatConfig(entry_id=self._config_entry.entry_id, data=self._config_entry.data, options=options).heat_source
+        cycles_per_hour = min(int(options[CONF_CYCLES_PER_HOUR]), heat_source.maximum_cycles_per_hour)
 
-        if heating_system == HeatingSystem.HEAT_PUMP:
+        if heat_source == HeatSource.HEAT_PUMP:
             schema_entries.append((
-                vol.Required(CONF_CYCLES_PER_HOUR, default=str(options[CONF_CYCLES_PER_HOUR])),
+                vol.Required(CONF_CYCLES_PER_HOUR, default=str(cycles_per_hour)),
                 selector.SelectSelector(selector.SelectSelectorConfig(mode=SelectSelectorMode.DROPDOWN, options=[
                     selector.SelectOptionDict(value="2", label="Normal (2x per hour)"),
                     selector.SelectOptionDict(value="3", label="High (3x per hour)"),
@@ -859,7 +863,7 @@ class SatOptionsFlowHandler(config_entries.OptionsFlow):
             ))
         else:
             schema_entries.append((
-                vol.Required(CONF_CYCLES_PER_HOUR, default=str(options[CONF_CYCLES_PER_HOUR])),
+                vol.Required(CONF_CYCLES_PER_HOUR, default=str(cycles_per_hour)),
                 selector.SelectSelector(selector.SelectSelectorConfig(mode=SelectSelectorMode.DROPDOWN, options=[
                     selector.SelectOptionDict(value="3", label="Normal (3x per hour)"),
                     selector.SelectOptionDict(value="4", label="High (4x per hour)"),

@@ -122,6 +122,7 @@ CONF_RELATIVE_MODULATION_ENTITY_ID = "relative_modulation_entity_id"
 CONF_MAXIMUM_RELATIVE_MODULATION_ENTITY_ID = "maximum_relative_modulation_entity_id"
 
 # Heating system configuration keys.
+CONF_HEAT_SOURCE = "heat_source"
 CONF_HEATING_MODE = "heating_mode"
 CONF_HEATING_SYSTEM = "heating_system"
 CONF_HEATING_CURVE_COEFFICIENT = "heating_curve_coefficient"
@@ -219,7 +220,6 @@ OPTIONS_DEFAULTS = {
 # Constants and defaults for overshoot protection logic.
 OVERSHOOT_PROTECTION_REQUIRED_DATASET = 40
 OVERSHOOT_PROTECTION_SETPOINT = {
-    HeatingSystem.HEAT_PUMP: 40,
     HeatingSystem.RADIATORS: 62,
     HeatingSystem.UNDERFLOOR: 45,
 }

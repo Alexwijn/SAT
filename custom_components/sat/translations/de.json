@@ -35,9 +35,11 @@
       },
       "heating_system": {
         "data": {
+          "heat_source": "Wärmeerzeuger",
           "heating_system": "System"
         },
         "data_description": {
+          "heat_source": "Wählen Sie, was die Wärme erzeugt. Eine Wärmepumpe erhält längere Mindestlaufzeiten und weniger Zyklen pro Stunde.",
           "heating_system": "Wählen Sie das System, das zu Ihren Heizflächen passt."
         },
         "description": "Die Auswahl des richtigen Heizsystemtyps ist wichtig, damit SAT die Temperatur genau steuern und die Leistung optimieren kann. Wählen Sie die Option, die zu Ihrer Einrichtung passt, um eine ordnungsgemäße Temperaturregelung in Ihrem Zuhause zu gewährleisten.",

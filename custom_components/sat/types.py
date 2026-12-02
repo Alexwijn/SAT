@@ -162,9 +162,24 @@ class RelativeModulationState(str, Enum):
     HOT_WATER = "hot_water"
 
 
+class HeatSource(StrEnum):
+    """What produces the heat."""
+    BOILER = "boiler"
+    HEAT_PUMP = "heat_pump"
+
+    @property
+    def minimum_on_time_seconds(self) -> int:
+        """Return the shortest run a duty cycle may ask for."""
+        return 600 if self == HeatSource.HEAT_PUMP else 180
+
+    @property
+    def maximum_cycles_per_hour(self) -> int:
+        """Return the most cycles an hour that leave room for the minimum on and off time."""
+        return 3600 // (2 * self.minimum_on_time_seconds)
+
+
 class HeatingSystem(StrEnum):
     UNKNOWN = "unknown"
-    HEAT_PUMP = "heat_pump"
     RADIATORS = "radiators"
     UNDERFLOOR = "underfloor"
 

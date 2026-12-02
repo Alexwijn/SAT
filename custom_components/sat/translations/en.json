@@ -35,9 +35,11 @@
       },
       "heating_system": {
         "data": {
+          "heat_source": "Heat Source",
           "heating_system": "System"
         },
         "data_description": {
+          "heat_source": "Choose what produces the heat. A heat pump gets longer minimum run times and fewer cycles per hour.",
           "heating_system": "Choose the system that matches your heat emitters."
         },
         "description": "Selecting the correct heating system type is important for SAT to accurately control the temperature and optimize performance. Choose the option that matches your setup to ensure proper temperature regulation throughout your home.",

@@ -55,7 +55,7 @@ class PWM:
         self._heating_system: HeatingSystem = heating_system
 
         # Timing thresholds for duty cycle management
-        self._on_time_lower_threshold: float = 180
+        self._on_time_lower_threshold: float = self._config.minimum_on_time_seconds
         self._on_time_upper_threshold: float = 3600 / max(1, self._config.cycles_per_hour)
         self._on_time_maximum_threshold: float = self._on_time_upper_threshold * 2
 

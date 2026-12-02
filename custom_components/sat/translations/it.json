@@ -35,9 +35,11 @@
       },
       "heating_system": {
         "data": {
+          "heat_source": "Fonte di Calore",
           "heating_system": "Sistema"
         },
         "data_description": {
+          "heat_source": "Scegli cosa produce il calore. Una pompa di calore riceve tempi minimi di funzionamento più lunghi e meno cicli all'ora.",
           "heating_system": "Scegli il sistema che corrisponde ai tuoi terminali di calore."
         },
         "description": "Selezionare il tipo corretto di sistema di riscaldamento è importante affinché il SAT possa controllare accuratamente la temperatura e ottimizzare le prestazioni. Scegli l'opzione che corrisponde alla tua configurazione per garantire una regolazione appropriata della temperatura in tutta la tua casa.",
