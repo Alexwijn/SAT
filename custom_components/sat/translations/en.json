@@ -7,7 +7,9 @@
     "error": {
       "invalid_device": "This is an invalid device.",
       "connection": "Unable to connect to the gateway.",
-      "rooms_required": "Without an inside sensor at least one room is required, since the rooms are then the only source of heating demand."
+      "rooms_required": "Without an inside sensor at least one room is required, since the rooms are then the only source of heating demand.",
+      "heater_or_setpoint_required": "Select a heater entity, a setpoint entity, or both.",
+      "required_with_setpoint": "Required when a setpoint entity is selected."
     },
     "step": {
       "areas": {
@@ -164,6 +166,46 @@
         "description": "Choose the control entity and set the temperature. For hot water boilers, use the boiler temperature; for electric heating, use 100.",
         "title": "PID Thermostat with Pulse Width Modulation (ON/OFF)"
       },
+      "entities": {
+        "data": {
+          "name": "Name",
+          "heater_entity_id": "Heater Entity",
+          "setpoint_entity_id": "Setpoint Entity",
+          "flame_entity_id": "Flame Entity",
+          "flow_temperature_entity_id": "Flow Temperature Entity",
+          "return_temperature_entity_id": "Return Temperature Entity",
+          "relative_modulation_entity_id": "Relative Modulation Entity",
+          "maximum_relative_modulation_entity_id": "Maximum Relative Modulation Entity",
+          "maximum_setpoint_entity_id": "Maximum Setpoint Entity",
+          "pressure_entity_id": "Pressure Entity",
+          "hot_water_active_entity_id": "Hot Water Active Entity",
+          "hot_water_enabled_entity_id": "Hot Water Enabled Entity",
+          "hot_water_setpoint_entity_id": "Hot Water Setpoint Entity",
+          "fault_entity_id": "Fault Entity",
+          "fault_code_entity_id": "Fault Code Entity",
+          "minimum_setpoint": "Temperature Setting"
+        },
+        "data_description": {
+          "name": "Friendly name shown in Home Assistant.",
+          "heater_entity_id": "Switch, valve, or input_boolean that turns central heating on and off. Without it, heating is turned off by lowering the setpoint to its minimum.",
+          "setpoint_entity_id": "Number that sets the flow temperature the boiler heats to.",
+          "flame_entity_id": "Binary sensor that is on while the burner or compressor runs. Required with a setpoint entity.",
+          "flow_temperature_entity_id": "Sensor with the temperature of the water leaving the boiler. Required with a setpoint entity.",
+          "return_temperature_entity_id": "Sensor with the temperature of the water returning to the boiler.",
+          "relative_modulation_entity_id": "Sensor with the current modulation level in percent.",
+          "maximum_relative_modulation_entity_id": "Number that limits the modulation level in percent.",
+          "maximum_setpoint_entity_id": "Number that limits the flow temperature on the boiler itself.",
+          "pressure_entity_id": "Sensor with the water pressure of the heating system.",
+          "hot_water_active_entity_id": "Binary sensor that is on while the boiler heats domestic hot water.",
+          "hot_water_enabled_entity_id": "Switch or input_boolean that allows the boiler to heat domestic hot water.",
+          "hot_water_setpoint_entity_id": "Number that sets the domestic hot water temperature.",
+          "fault_entity_id": "Binary sensor that is on while the boiler reports a fault.",
+          "fault_code_entity_id": "Sensor with the fault code the boiler reports.",
+          "minimum_setpoint": "Only used without a setpoint entity: the boiler temperature for hot water systems; use 100 for electric heating."
+        },
+        "description": "Map the entities of an existing integration (for example ebusd, Modbus or a manufacturer integration) to what SAT reads and controls. With only a heater entity SAT switches the heating on and off; with a setpoint entity SAT controls the flow temperature. Everything else is optional and enables the matching feature.",
+        "title": "Boiler through Home Assistant entities"
+      },
       "user": {
         "description": "SAT is a smart thermostat capable of auto-tuning itself to optimize temperature control. Select the mode that matches your heating system.",
         "menu_options": {
@@ -171,7 +213,8 @@
           "serial": "Serial Gateway (e.g., OpenTherm)",
           "esphome": "ESPHome (System services and sensors)",
           "simulator": "Simulated Gateway (Developer use only)",
-          "switch": "PID Thermostat (Pulse Width Modulation On/Off mode)"
+          "switch": "PID Thermostat (Pulse Width Modulation On/Off mode)",
+          "entities": "Home Assistant Entities (any boiler integration)"
         },
         "title": "Smart Autotune Thermostat (SAT)"
       },

@@ -7,7 +7,9 @@
     "error": {
       "invalid_device": "Toto je neplatné zariadenie.",
       "connection": "Nedá sa pripojiť k gateway.",
-      "rooms_required": "Bez vnútorného senzora je potrebná aspoň jedna izba, pretože izby sú potom jediným zdrojom požiadavky na vykurovanie."
+      "rooms_required": "Bez vnútorného senzora je potrebná aspoň jedna izba, pretože izby sú potom jediným zdrojom požiadavky na vykurovanie.",
+      "heater_or_setpoint_required": "Vyberte entitu vykurovania, entitu požadovanej hodnoty alebo obe.",
+      "required_with_setpoint": "Povinné, keď je vybraná entita požadovanej hodnoty."
     },
     "step": {
       "areas": {
@@ -164,6 +166,46 @@
         "description": "Vyberte riadiacu entitu a nastavte teplotu. Pre kotly na teplú vodu použite teplotu kotla; pre elektrické kúrenie použite 100.",
         "title": "PID termostat s moduláciou šírky impulzu (ON/OFF)"
       },
+      "entities": {
+        "data": {
+          "name": "Názov",
+          "heater_entity_id": "Entita vykurovania",
+          "setpoint_entity_id": "Entita požadovanej hodnoty",
+          "flame_entity_id": "Entita plameňa",
+          "flow_temperature_entity_id": "Entita teploty prívodu",
+          "return_temperature_entity_id": "Entita teploty spiatočky",
+          "relative_modulation_entity_id": "Entita relatívnej modulácie",
+          "maximum_relative_modulation_entity_id": "Entita maximálnej relatívnej modulácie",
+          "maximum_setpoint_entity_id": "Entita maximálnej požadovanej hodnoty",
+          "pressure_entity_id": "Entita tlaku",
+          "hot_water_active_entity_id": "Entita aktívnej teplej vody",
+          "hot_water_enabled_entity_id": "Entita povolenia teplej vody",
+          "hot_water_setpoint_entity_id": "Entita požadovanej hodnoty teplej vody",
+          "fault_entity_id": "Entita poruchy",
+          "fault_code_entity_id": "Entita kódu poruchy",
+          "minimum_setpoint": "Nastavenie teploty"
+        },
+        "data_description": {
+          "name": "Zobrazovaný názov v Home Assistant.",
+          "heater_entity_id": "Prepínač, ventil alebo input_boolean, ktorý zapína a vypína ústredné kúrenie. Bez tejto entity sa vykurovanie vypína znížením požadovanej hodnoty na minimum.",
+          "setpoint_entity_id": "Entita number, ktorá nastavuje teplotu prívodu, na ktorú kotol kúri.",
+          "flame_entity_id": "Binárny senzor, ktorý je zapnutý, kým beží horák alebo kompresor. Povinné s entitou požadovanej hodnoty.",
+          "flow_temperature_entity_id": "Senzor s teplotou vody vystupujúcej z kotla. Povinné s entitou požadovanej hodnoty.",
+          "return_temperature_entity_id": "Senzor s teplotou vody vracajúcej sa do kotla.",
+          "relative_modulation_entity_id": "Senzor s aktuálnou úrovňou modulácie v percentách.",
+          "maximum_relative_modulation_entity_id": "Entita number, ktorá obmedzuje úroveň modulácie v percentách.",
+          "maximum_setpoint_entity_id": "Entita number, ktorá obmedzuje teplotu prívodu priamo na kotle.",
+          "pressure_entity_id": "Senzor s tlakom vody vykurovacieho systému.",
+          "hot_water_active_entity_id": "Binárny senzor, ktorý je zapnutý, kým kotol ohrieva teplú úžitkovú vodu.",
+          "hot_water_enabled_entity_id": "Prepínač alebo input_boolean, ktorý kotlu povoľuje ohrev teplej úžitkovej vody.",
+          "hot_water_setpoint_entity_id": "Entita number, ktorá nastavuje teplotu teplej úžitkovej vody.",
+          "fault_entity_id": "Binárny senzor, ktorý je zapnutý, kým kotol hlási poruchu.",
+          "fault_code_entity_id": "Senzor s kódom poruchy, ktorý kotol hlási.",
+          "minimum_setpoint": "Používa sa len bez entity požadovanej hodnoty: teplota kotla pre systémy s teplou vodou; pre elektrické kúrenie použite 100."
+        },
+        "description": "Priraďte entity existujúcej integrácie (napríklad ebusd, Modbus alebo integrácie výrobcu) k tomu, čo SAT číta a ovláda. Len s entitou vykurovania SAT vykurovanie zapína a vypína; s entitou požadovanej hodnoty SAT reguluje teplotu prívodu. Všetko ostatné je voliteľné a zapína príslušnú funkciu.",
+        "title": "Kotol cez entity Home Assistant"
+      },
       "user": {
         "description": "SAT je inteligentný termostat schopný samonastavenia na optimalizáciu regulácie teploty. Vyberte režim, ktorý zodpovedá vášmu vykurovaciemu systému.",
         "menu_options": {
@@ -171,7 +213,8 @@
           "serial": "Sériová brána (napr. OpenTherm)",
           "esphome": "ESPHome (Systémové služby a senzory)",
           "simulator": "Simulovaná brána (Len pre vývojárov)",
-          "switch": "PID Termostat (modulácia šírky impulzu režim Zap/Vyp)"
+          "switch": "PID Termostat (modulácia šírky impulzu režim Zap/Vyp)",
+          "entities": "Entity Home Assistant (ľubovoľná integrácia kotla)"
         },
         "title": "Smart Autotune Thermostat (SAT)"
       },

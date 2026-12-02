@@ -22,6 +22,8 @@ The Smart Autotune Thermostat, or SAT for short, is a custom component for Home 
 
 It can also function as a PID ON/OFF thermostat, providing advanced temperature control based on Outside Temperature compensation and the Proportional-Integral-Derivative (PID) algorithm. Unlike other thermostat components, SAT supports automatic gain tuning and heating curve coefficients. This capability allows it to determine the optimal setpoint for your boiler without any manual intervention.
 
+A boiler or heat pump that none of these devices reach can still be controlled through the entities of its own Home Assistant integration, such as ebusd, Modbus or a manufacturer integration (see [Home Assistant Entities](#home-assistant-entities)).
+
 ---
 
 ## Features
@@ -60,6 +62,12 @@ PID ON/OFF thermostat:
 - Open Window detection
 - Frost protection that keeps heating when a room gets too cold, even while turned off
 - Solar gain compensation to adjust heating based on passive solar heating
+
+Home Assistant Entities:
+
+- With only a heater entity, everything of the PID ON/OFF thermostat
+- With a setpoint entity, flow temperature control as with OpenTherm, including overshoot protection
+- Each further entity you map adds its feature: domestic hot water control, boiler fault reporting, boiler pressure monitoring
 
 ---
 
@@ -246,6 +254,54 @@ The PID ON/OFF mode allows SAT to control any switch, valve, or input_boolean en
 
 5. Manufacturer: Same as OpenTherm configuration above.
 
+## Home Assistant Entities
+
+This mode controls a boiler or heat pump through entities that another integration already provides, for example ebusd, Modbus or the integration of the manufacturer. You map those entities to what SAT reads and controls, and SAT can do as much as the entities you map allow.
+
+1. Home Assistant Entities Connection
+   - Name of the thermostat
+   - The entities of your boiler ( see the table below )
+   - Temperature Setting ( only used without a Setpoint entity: the boiler temperature for hot water systems; use 100 for electric heating )
+
+2. Configure sensors: Same as OpenTherm configuration above.
+
+3. Heating System: Same as OpenTherm configuration above. Skipped without a Setpoint entity.
+
+4. Areas: Same as OpenTherm configuration above.
+
+5. Automatic Gains: Same as OpenTherm configuration above.
+
+6. Manufacturer: Same as OpenTherm configuration above.
+
+The entities you can map:
+
+| Entity | Type | What it is |
+|---|---|---|
+| Heater | switch, valve or input_boolean | Turns central heating on and off |
+| Setpoint | number or input_number | Sets the flow temperature the boiler heats to |
+| Flame | binary_sensor | On while the burner or compressor runs |
+| Flow Temperature | temperature sensor | Water leaving the boiler |
+| Return Temperature | temperature sensor | Water returning to the boiler |
+| Relative Modulation | sensor | Current modulation level in percent |
+| Maximum Relative Modulation | number or input_number | Limits the modulation level in percent |
+| Maximum Setpoint | number or input_number | Limits the flow temperature on the boiler itself |
+| Pressure | pressure sensor | Water pressure of the heating system |
+| Hot Water Active | binary_sensor | On while the boiler heats domestic hot water |
+| Hot Water Enabled | switch or input_boolean | Allows the boiler to heat domestic hot water |
+| Hot Water Setpoint | number or input_number | Sets the domestic hot water temperature |
+| Fault | binary_sensor | On while the boiler reports a fault |
+| Fault Code | sensor | The fault code the boiler reports |
+
+A Heater or a Setpoint entity is required. With only a Heater entity SAT works as the PID ON/OFF thermostat. With a Setpoint entity SAT controls the flow temperature, and the Flame and Flow Temperature entities are then required as well. Everything else is optional.
+
+To map more entities later, use Reconfigure on the integration.
+
+> [!NOTE]
+> - Setpoints are rounded to the step of the number entity and kept within its minimum and maximum.
+> - SAT only sends a value when the entity does not hold it yet, and repeats the same value at most once a minute, to spare boiler registers and cloud services.
+> - Without a Heater entity, heating is turned off by lowering the setpoint to the minimum of the entity. A boiler whose minimum is above room temperature keeps heating to that minimum.
+> - Temperatures in °F or K and pressures in other units than bar are converted.
+
 ---
 
 # Configure
@@ -345,7 +401,7 @@ Pick a room, tick the presets it has its own temperature for and set them. The H
 - *Solar Gain Setpoint Offset*: The offset applied to the setpoint when solar gain is detected.
 - *Solar Gain Freeze Integral*: Freeze the PID integral term during solar gain events to prevent windup.
 
-*Force Pulse Width Modulation*: Force PWM mode on (only available for OpenTherm MQTT/Serial).
+*Force Pulse Width Modulation*: Force PWM mode on (only available for OpenTherm MQTT/Serial and for Home Assistant Entities with a Setpoint entity).
 
 *Target Temperature Step*: SAT climate entity room setpoint step.
 
@@ -374,11 +430,12 @@ Pick a room, tick the presets it has its own temperature for and set them. The H
 
 # Fail-safe
 
-SAT releases the boiler when it unloads, when Home Assistant stops, and when it has missed something it needs for 10 minutes while heating is on. With an OpenTherm Gateway (MQTT or serial) the wall thermostat then takes over. ESPHome, EMS-ESP, OTThing and PID ON/OFF have no thermostat to hand back to, so heating is switched off. Saving the options reloads SAT, which can therefore cost one burner restart.
+SAT releases the boiler when it unloads, when Home Assistant stops, and when it has missed something it needs for 10 minutes while heating is on. With an OpenTherm Gateway (MQTT or serial) the wall thermostat then takes over. ESPHome, EMS-ESP, OTThing, PID ON/OFF and Home Assistant Entities have no thermostat to hand back to, so heating is switched off. Saving the options reloads SAT, which can therefore cost one burner restart.
 
 - *Inside temperature*: after the sensor has been lost for 2 minutes, SAT uses the wall thermostat, or else the mean of the radiator thermostats, and raises a repair issue. It learns nothing meanwhile, and returns to the sensor as soon as it is back. A sensor that stops reporting without becoming unavailable only counts as lost after the maximum value age.
 - *Outside temperature, rooms, or the inside temperature without a fallback*: SAT repeats its last demand for 10 minutes, then releases the boiler and raises a repair issue until the value returns.
 - *MQTT gateway*: SAT does not trust stored or retained values as proof that a gateway is there. It waits for a live message or, with an OpenTherm Gateway, the online announcement, and follows the offline announcement. A gateway that goes silent without announcing it is not detected.
+- *Home Assistant Entities*: the boiler counts as missing while the Heater, Setpoint, Flame or Flow Temperature entity is unavailable or unknown. An entity that stops updating without becoming unavailable is not detected.
 - *Frost protection* keeps working while SAT is switched off. While the boiler is released, the thermostat or the boiler itself is the only protection.
 
 ---

@@ -28,6 +28,7 @@ class SatMode(StrEnum):
     ESPHOME = "esphome"
     SIMULATOR = "simulator"
     SWITCH = "switch"
+    ENTITIES = "entities"
 
 
 @dataclass(frozen=True)
@@ -40,6 +41,38 @@ class SensorsConfig:
     sensor_max_value_age_seconds: float
     window_minimum_open_time_seconds: float
     window_minimum_closed_time_seconds: float
+
+
+@dataclass(frozen=True)
+class EntitiesConfig:
+    """Entities a boiler is read and commanded through."""
+
+    fault_entity_id: Optional[str]
+    flame_entity_id: Optional[str]
+    heater_entity_id: Optional[str]
+    pressure_entity_id: Optional[str]
+    setpoint_entity_id: Optional[str]
+    fault_code_entity_id: Optional[str]
+    hot_water_active_entity_id: Optional[str]
+    flow_temperature_entity_id: Optional[str]
+    maximum_setpoint_entity_id: Optional[str]
+    hot_water_enabled_entity_id: Optional[str]
+    hot_water_setpoint_entity_id: Optional[str]
+    return_temperature_entity_id: Optional[str]
+    relative_modulation_entity_id: Optional[str]
+    maximum_relative_modulation_entity_id: Optional[str]
+
+    @property
+    def mapped(self) -> list[str]:
+        """Return every entity that is mapped."""
+        return [entity_id for entity_id in vars(self).values() if entity_id is not None]
+
+    @property
+    def required(self) -> list[str]:
+        """Return the mapped entities that control cannot do without."""
+        entity_ids = [self.heater_entity_id, self.setpoint_entity_id, self.flame_entity_id, self.flow_temperature_entity_id]
+
+        return [entity_id for entity_id in entity_ids if entity_id is not None]
 
 
 @dataclass(frozen=True)
@@ -220,6 +253,25 @@ class SatConfig:
             sensor_max_value_age_seconds=convert_time_str_to_seconds(
                 self.options.get(CONF_SENSOR_MAX_VALUE_AGE)
             ),
+        )
+
+    @property
+    def entities(self) -> EntitiesConfig:
+        return EntitiesConfig(
+            fault_entity_id=self.data.get(CONF_FAULT_ENTITY_ID),
+            flame_entity_id=self.data.get(CONF_FLAME_ENTITY_ID),
+            heater_entity_id=self.data.get(CONF_HEATER_ENTITY_ID),
+            pressure_entity_id=self.data.get(CONF_PRESSURE_ENTITY_ID),
+            setpoint_entity_id=self.data.get(CONF_SETPOINT_ENTITY_ID),
+            fault_code_entity_id=self.data.get(CONF_FAULT_CODE_ENTITY_ID),
+            hot_water_active_entity_id=self.data.get(CONF_HOT_WATER_ACTIVE_ENTITY_ID),
+            flow_temperature_entity_id=self.data.get(CONF_FLOW_TEMPERATURE_ENTITY_ID),
+            maximum_setpoint_entity_id=self.data.get(CONF_MAXIMUM_SETPOINT_ENTITY_ID),
+            hot_water_enabled_entity_id=self.data.get(CONF_HOT_WATER_ENABLED_ENTITY_ID),
+            hot_water_setpoint_entity_id=self.data.get(CONF_HOT_WATER_SETPOINT_ENTITY_ID),
+            return_temperature_entity_id=self.data.get(CONF_RETURN_TEMPERATURE_ENTITY_ID),
+            relative_modulation_entity_id=self.data.get(CONF_RELATIVE_MODULATION_ENTITY_ID),
+            maximum_relative_modulation_entity_id=self.data.get(CONF_MAXIMUM_RELATIVE_MODULATION_ENTITY_ID),
         )
 
     @property

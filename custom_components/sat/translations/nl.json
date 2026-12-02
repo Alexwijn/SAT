@@ -7,7 +7,9 @@
     "error": {
       "invalid_device": "Dit is een ongeldig apparaat.",
       "connection": "Kan geen verbinding maken met de gateway.",
-      "rooms_required": "Zonder binnensensor is minimaal één kamer vereist, omdat de kamers dan de enige bron van warmtevraag zijn."
+      "rooms_required": "Zonder binnensensor is minimaal één kamer vereist, omdat de kamers dan de enige bron van warmtevraag zijn.",
+      "heater_or_setpoint_required": "Kies een verwarmingsentiteit, een setpoint-entiteit of beide.",
+      "required_with_setpoint": "Vereist wanneer een setpoint-entiteit is gekozen."
     },
     "step": {
       "areas": {
@@ -164,6 +166,46 @@
         "description": "Kies de besturingsentiteit en stel de temperatuur in. Voor warmwaterketels gebruik je de keteltemperatuur; voor elektrische verwarming 100.",
         "title": "PID Thermostaat met Pulsbreedtemodulatie (AAN/UIT)"
       },
+      "entities": {
+        "data": {
+          "name": "Naam",
+          "heater_entity_id": "Verwarmingsentiteit",
+          "setpoint_entity_id": "Setpoint-entiteit",
+          "flame_entity_id": "Vlamentiteit",
+          "flow_temperature_entity_id": "Entiteit aanvoertemperatuur",
+          "return_temperature_entity_id": "Entiteit retourtemperatuur",
+          "relative_modulation_entity_id": "Entiteit relatieve modulatie",
+          "maximum_relative_modulation_entity_id": "Entiteit maximale relatieve modulatie",
+          "maximum_setpoint_entity_id": "Entiteit maximaal setpoint",
+          "pressure_entity_id": "Drukentiteit",
+          "hot_water_active_entity_id": "Entiteit warm water actief",
+          "hot_water_enabled_entity_id": "Entiteit warm water ingeschakeld",
+          "hot_water_setpoint_entity_id": "Entiteit setpoint warm water",
+          "fault_entity_id": "Storingsentiteit",
+          "fault_code_entity_id": "Entiteit storingscode",
+          "minimum_setpoint": "Temperatuurinstelling"
+        },
+        "data_description": {
+          "name": "Weergavenaam in Home Assistant.",
+          "heater_entity_id": "Schakelaar, klep of input_boolean die de centrale verwarming aan- en uitzet. Zonder deze entiteit wordt de verwarming uitgezet door het setpoint naar het minimum te verlagen.",
+          "setpoint_entity_id": "Number-entiteit die de aanvoertemperatuur instelt waarnaar de ketel stookt.",
+          "flame_entity_id": "Binaire sensor die aan is zolang de brander of compressor draait. Vereist bij een setpoint-entiteit.",
+          "flow_temperature_entity_id": "Sensor met de temperatuur van het water dat de ketel verlaat. Vereist bij een setpoint-entiteit.",
+          "return_temperature_entity_id": "Sensor met de temperatuur van het water dat naar de ketel terugkeert.",
+          "relative_modulation_entity_id": "Sensor met het huidige modulatieniveau in procenten.",
+          "maximum_relative_modulation_entity_id": "Number-entiteit die het modulatieniveau in procenten begrenst.",
+          "maximum_setpoint_entity_id": "Number-entiteit die de aanvoertemperatuur op de ketel zelf begrenst.",
+          "pressure_entity_id": "Sensor met de waterdruk van het verwarmingssysteem.",
+          "hot_water_active_entity_id": "Binaire sensor die aan is zolang de ketel tapwater verwarmt.",
+          "hot_water_enabled_entity_id": "Schakelaar of input_boolean die de ketel toestaat tapwater te verwarmen.",
+          "hot_water_setpoint_entity_id": "Number-entiteit die de tapwatertemperatuur instelt.",
+          "fault_entity_id": "Binaire sensor die aan is zolang de ketel een storing meldt.",
+          "fault_code_entity_id": "Sensor met de storingscode die de ketel meldt.",
+          "minimum_setpoint": "Alleen gebruikt zonder setpoint-entiteit: de keteltemperatuur voor warmwatersystemen; gebruik 100 voor elektrische verwarming."
+        },
+        "description": "Koppel de entiteiten van een bestaande integratie (bijvoorbeeld ebusd, Modbus of een integratie van de fabrikant) aan wat SAT uitleest en aanstuurt. Met alleen een verwarmingsentiteit schakelt SAT de verwarming aan en uit; met een setpoint-entiteit regelt SAT de aanvoertemperatuur. Al het andere is optioneel en schakelt de bijbehorende functie in.",
+        "title": "Ketel via Home Assistant-entiteiten"
+      },
       "user": {
         "description": "SAT is een slimme thermostaat die zichzelf kan optimaliseren om de temperatuurregeling te verbeteren. Kies de modus die past bij uw verwarmingssysteem.",
         "menu_options": {
@@ -171,7 +213,8 @@
           "serial": "Seriële Gateway (bijv. OpenTherm)",
           "esphome": "ESPHome (Systeemservices en sensoren)",
           "simulator": "Gesimuleerde Gateway (Alleen voor ontwikkelaars)",
-          "switch": "PID-Thermostaat (Pulsbreedtemodulatie Aan/Uit-modus)"
+          "switch": "PID-Thermostaat (Pulsbreedtemodulatie Aan/Uit-modus)",
+          "entities": "Home Assistant-entiteiten (elke ketelintegratie)"
         },
         "title": "Smart Autotune Thermostat (SAT)"
       },

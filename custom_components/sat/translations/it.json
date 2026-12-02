@@ -7,7 +7,9 @@
     "error": {
       "invalid_device": "Questo è un dispositivo non valido.",
       "connection": "Impossibile connettersi al gateway.",
-      "rooms_required": "Senza sensore interno è necessaria almeno una stanza, poiché le stanze sono allora l’unica fonte di richiesta di calore."
+      "rooms_required": "Senza sensore interno è necessaria almeno una stanza, poiché le stanze sono allora l’unica fonte di richiesta di calore.",
+      "heater_or_setpoint_required": "Seleziona un'entità di riscaldamento, un'entità setpoint o entrambe.",
+      "required_with_setpoint": "Obbligatorio quando è selezionata un'entità setpoint."
     },
     "step": {
       "areas": {
@@ -164,6 +166,46 @@
         "description": "Scegli l'entità di controllo e imposta la temperatura. Per caldaie ad acqua calda usa la temperatura della caldaia; per riscaldamento elettrico usa 100.",
         "title": "Termostato PID con Modulazione di Larghezza di Impulso (ON/OFF)"
       },
+      "entities": {
+        "data": {
+          "name": "Nome",
+          "heater_entity_id": "Entità di Riscaldamento",
+          "setpoint_entity_id": "Entità Setpoint",
+          "flame_entity_id": "Entità Fiamma",
+          "flow_temperature_entity_id": "Entità Temperatura di Mandata",
+          "return_temperature_entity_id": "Entità Temperatura di Ritorno",
+          "relative_modulation_entity_id": "Entità Modulazione Relativa",
+          "maximum_relative_modulation_entity_id": "Entità Modulazione Relativa Massima",
+          "maximum_setpoint_entity_id": "Entità Setpoint Massimo",
+          "pressure_entity_id": "Entità Pressione",
+          "hot_water_active_entity_id": "Entità Acqua Calda Attiva",
+          "hot_water_enabled_entity_id": "Entità Acqua Calda Abilitata",
+          "hot_water_setpoint_entity_id": "Entità Setpoint Acqua Calda",
+          "fault_entity_id": "Entità Guasto",
+          "fault_code_entity_id": "Entità Codice Guasto",
+          "minimum_setpoint": "Impostazione della Temperatura"
+        },
+        "data_description": {
+          "name": "Nome visualizzato in Home Assistant.",
+          "heater_entity_id": "Interruttore, valvola o input_boolean che accende e spegne il riscaldamento centrale. Senza questa entità il riscaldamento viene spento abbassando il setpoint al minimo.",
+          "setpoint_entity_id": "Entità number che imposta la temperatura di mandata a cui la caldaia riscalda.",
+          "flame_entity_id": "Sensore binario attivo finché il bruciatore o il compressore è in funzione. Obbligatorio con un'entità setpoint.",
+          "flow_temperature_entity_id": "Sensore con la temperatura dell'acqua in uscita dalla caldaia. Obbligatorio con un'entità setpoint.",
+          "return_temperature_entity_id": "Sensore con la temperatura dell'acqua di ritorno alla caldaia.",
+          "relative_modulation_entity_id": "Sensore con il livello di modulazione attuale in percentuale.",
+          "maximum_relative_modulation_entity_id": "Entità number che limita il livello di modulazione in percentuale.",
+          "maximum_setpoint_entity_id": "Entità number che limita la temperatura di mandata sulla caldaia stessa.",
+          "pressure_entity_id": "Sensore con la pressione dell'acqua dell'impianto di riscaldamento.",
+          "hot_water_active_entity_id": "Sensore binario attivo finché la caldaia riscalda l'acqua calda sanitaria.",
+          "hot_water_enabled_entity_id": "Interruttore o input_boolean che consente alla caldaia di riscaldare l'acqua calda sanitaria.",
+          "hot_water_setpoint_entity_id": "Entità number che imposta la temperatura dell'acqua calda sanitaria.",
+          "fault_entity_id": "Sensore binario attivo finché la caldaia segnala un guasto.",
+          "fault_code_entity_id": "Sensore con il codice di guasto segnalato dalla caldaia.",
+          "minimum_setpoint": "Usato solo senza entità setpoint: la temperatura caldaia per sistemi ad acqua calda; usa 100 per riscaldamento elettrico."
+        },
+        "description": "Associa le entità di un'integrazione esistente (ad esempio ebusd, Modbus o un'integrazione del produttore) a ciò che SAT legge e controlla. Con la sola entità di riscaldamento SAT accende e spegne il riscaldamento; con un'entità setpoint SAT regola la temperatura di mandata. Tutto il resto è facoltativo e abilita la funzione corrispondente.",
+        "title": "Caldaia tramite entità di Home Assistant"
+      },
       "user": {
         "description": "SAT è un termostato intelligente in grado di auto-regolarsi per ottimizzare il controllo della temperatura. Seleziona la modalità che corrisponde al tuo sistema di riscaldamento.",
         "menu_options": {
@@ -171,7 +213,8 @@
           "serial": "Gateway seriale (es. OpenTherm)",
           "esphome": "ESPHome (Servizi e sensori di sistema)",
           "simulator": "Gateway simulato (Solo per sviluppatori)",
-          "switch": "Termostato PID (Modalità Modulazione di Larghezza di Impulso Acceso/Spento)"
+          "switch": "Termostato PID (Modalità Modulazione di Larghezza di Impulso Acceso/Spento)",
+          "entities": "Entità di Home Assistant (qualsiasi integrazione della caldaia)"
         },
         "title": "Smart Autotune Thermostat (SAT)"
       },

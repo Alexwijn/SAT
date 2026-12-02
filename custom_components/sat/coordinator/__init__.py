@@ -65,6 +65,10 @@ class SatDataUpdateCoordinatorFactory:
             from .switch import SatSwitchCoordinator
             return SatSwitchCoordinator(hass=hass, config=config)
 
+        if config.mode == SatMode.ENTITIES:
+            from .entities import SatEntitiesCoordinator
+            return SatEntitiesCoordinator(hass=hass, config=config)
+
         if config.mode == SatMode.ESPHOME:
             from .esphome import SatEspHomeCoordinator
             return SatEspHomeCoordinator(hass=hass, config=config)

@@ -7,7 +7,9 @@
     "error": {
       "invalid_device": "Dies ist ein ungültiges Gerät.",
       "connection": "Verbindung zum Gateway konnte nicht hergestellt werden.",
-      "rooms_required": "Ohne Innensensor ist mindestens ein Zimmer erforderlich, da die Zimmer dann die einzige Quelle für den Wärmebedarf sind."
+      "rooms_required": "Ohne Innensensor ist mindestens ein Zimmer erforderlich, da die Zimmer dann die einzige Quelle für den Wärmebedarf sind.",
+      "heater_or_setpoint_required": "Wählen Sie eine Heizungsentität, eine Sollwert-Entität oder beide.",
+      "required_with_setpoint": "Erforderlich, wenn eine Sollwert-Entität gewählt ist."
     },
     "step": {
       "areas": {
@@ -164,6 +166,46 @@
         "description": "Wählen Sie die Steuereinheit und legen Sie die Temperatur fest. Für Warmwasserboiler die Kesseltemperatur, für elektrische Heizung 100.",
         "title": "PID-Thermostat mit Pulsweitenmodulation (EIN/AUS)"
       },
+      "entities": {
+        "data": {
+          "name": "Name",
+          "heater_entity_id": "Heizungsentität",
+          "setpoint_entity_id": "Sollwert-Entität",
+          "flame_entity_id": "Flammen-Entität",
+          "flow_temperature_entity_id": "Entität Vorlauftemperatur",
+          "return_temperature_entity_id": "Entität Rücklauftemperatur",
+          "relative_modulation_entity_id": "Entität relative Modulation",
+          "maximum_relative_modulation_entity_id": "Entität maximale relative Modulation",
+          "maximum_setpoint_entity_id": "Entität maximaler Sollwert",
+          "pressure_entity_id": "Druck-Entität",
+          "hot_water_active_entity_id": "Entität Warmwasser aktiv",
+          "hot_water_enabled_entity_id": "Entität Warmwasser freigegeben",
+          "hot_water_setpoint_entity_id": "Entität Warmwasser-Sollwert",
+          "fault_entity_id": "Störungs-Entität",
+          "fault_code_entity_id": "Entität Störungscode",
+          "minimum_setpoint": "Temperatureinstellung"
+        },
+        "data_description": {
+          "name": "Anzeigename in Home Assistant.",
+          "heater_entity_id": "Schalter, Ventil oder input_boolean, der die Zentralheizung ein- und ausschaltet. Ohne diese Entität wird die Heizung ausgeschaltet, indem der Sollwert auf sein Minimum gesenkt wird.",
+          "setpoint_entity_id": "Number-Entität, die die Vorlauftemperatur vorgibt, auf die der Kessel heizt.",
+          "flame_entity_id": "Binärsensor, der eingeschaltet ist, solange der Brenner oder Kompressor läuft. Erforderlich bei einer Sollwert-Entität.",
+          "flow_temperature_entity_id": "Sensor mit der Temperatur des Wassers, das den Kessel verlässt. Erforderlich bei einer Sollwert-Entität.",
+          "return_temperature_entity_id": "Sensor mit der Temperatur des Wassers, das zum Kessel zurückfließt.",
+          "relative_modulation_entity_id": "Sensor mit dem aktuellen Modulationsgrad in Prozent.",
+          "maximum_relative_modulation_entity_id": "Number-Entität, die den Modulationsgrad in Prozent begrenzt.",
+          "maximum_setpoint_entity_id": "Number-Entität, die die Vorlauftemperatur am Kessel selbst begrenzt.",
+          "pressure_entity_id": "Sensor mit dem Wasserdruck der Heizungsanlage.",
+          "hot_water_active_entity_id": "Binärsensor, der eingeschaltet ist, solange der Kessel Warmwasser bereitet.",
+          "hot_water_enabled_entity_id": "Schalter oder input_boolean, der dem Kessel die Warmwasserbereitung erlaubt.",
+          "hot_water_setpoint_entity_id": "Number-Entität, die die Warmwassertemperatur vorgibt.",
+          "fault_entity_id": "Binärsensor, der eingeschaltet ist, solange der Kessel eine Störung meldet.",
+          "fault_code_entity_id": "Sensor mit dem Störungscode, den der Kessel meldet.",
+          "minimum_setpoint": "Nur ohne Sollwert-Entität verwendet: die Kesseltemperatur für Warmwassersysteme; für elektrische Heizung 100."
+        },
+        "description": "Ordnen Sie die Entitäten einer bestehenden Integration (zum Beispiel ebusd, Modbus oder eine Herstellerintegration) dem zu, was SAT ausliest und steuert. Mit nur einer Heizungsentität schaltet SAT die Heizung ein und aus; mit einer Sollwert-Entität regelt SAT die Vorlauftemperatur. Alles andere ist optional und aktiviert die jeweilige Funktion.",
+        "title": "Kessel über Home Assistant-Entitäten"
+      },
       "user": {
         "description": "SAT ist ein intelligentes Thermostat, das sich selbst optimieren kann, um die Temperaturregelung zu verbessern. Wählen Sie den Modus, der zu Ihrem Heizsystem passt.",
         "menu_options": {
@@ -171,7 +213,8 @@
           "serial": "Serielles Gateway (z. B. OpenTherm)",
           "esphome": "ESPHome (Systemdienste und Sensoren)",
           "simulator": "Simuliertes Gateway (nur für Entwickler)",
-          "switch": "PID-Thermostat (Pulsweitenmodulation Ein/Aus-Modus)"
+          "switch": "PID-Thermostat (Pulsweitenmodulation Ein/Aus-Modus)",
+          "entities": "Home Assistant-Entitäten (beliebige Kesselintegration)"
         },
         "title": "Smart Autotune Thermostat (SAT)"
       },

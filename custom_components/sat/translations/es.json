@@ -7,7 +7,9 @@
     "error": {
       "invalid_device": "Este es un dispositivo inválido.",
       "connection": "No se puede conectar a la puerta de enlace.",
-      "rooms_required": "Sin sensor interior se requiere al menos una habitación, ya que las habitaciones son entonces la única fuente de demanda de calefacción."
+      "rooms_required": "Sin sensor interior se requiere al menos una habitación, ya que las habitaciones son entonces la única fuente de demanda de calefacción.",
+      "heater_or_setpoint_required": "Seleccione una entidad de calefacción, una entidad de punto de ajuste o ambas.",
+      "required_with_setpoint": "Obligatorio cuando se selecciona una entidad de punto de ajuste."
     },
     "step": {
       "areas": {
@@ -164,6 +166,46 @@
         "description": "Elija la entidad de control y establezca la temperatura. Para calderas de agua caliente, use la temperatura de la caldera; para calefacción eléctrica, use 100.",
         "title": "Termostato PID con Modulación de Ancho de Pulso (ON/OFF)"
       },
+      "entities": {
+        "data": {
+          "name": "Nombre",
+          "heater_entity_id": "Entidad de Calefacción",
+          "setpoint_entity_id": "Entidad de Punto de Ajuste",
+          "flame_entity_id": "Entidad de Llama",
+          "flow_temperature_entity_id": "Entidad de Temperatura de Impulsión",
+          "return_temperature_entity_id": "Entidad de Temperatura de Retorno",
+          "relative_modulation_entity_id": "Entidad de Modulación Relativa",
+          "maximum_relative_modulation_entity_id": "Entidad de Modulación Relativa Máxima",
+          "maximum_setpoint_entity_id": "Entidad de Punto de Ajuste Máximo",
+          "pressure_entity_id": "Entidad de Presión",
+          "hot_water_active_entity_id": "Entidad de Agua Caliente Activa",
+          "hot_water_enabled_entity_id": "Entidad de Agua Caliente Habilitada",
+          "hot_water_setpoint_entity_id": "Entidad de Punto de Ajuste de Agua Caliente",
+          "fault_entity_id": "Entidad de Avería",
+          "fault_code_entity_id": "Entidad de Código de Avería",
+          "minimum_setpoint": "Ajuste de Temperatura"
+        },
+        "data_description": {
+          "name": "Nombre visible en Home Assistant.",
+          "heater_entity_id": "Interruptor, válvula o input_boolean que enciende y apaga la calefacción central. Sin esta entidad, la calefacción se apaga bajando el punto de ajuste a su mínimo.",
+          "setpoint_entity_id": "Entidad number que fija la temperatura de impulsión a la que calienta la caldera.",
+          "flame_entity_id": "Sensor binario que está activo mientras el quemador o el compresor funciona. Obligatorio con una entidad de punto de ajuste.",
+          "flow_temperature_entity_id": "Sensor con la temperatura del agua que sale de la caldera. Obligatorio con una entidad de punto de ajuste.",
+          "return_temperature_entity_id": "Sensor con la temperatura del agua que vuelve a la caldera.",
+          "relative_modulation_entity_id": "Sensor con el nivel de modulación actual en porcentaje.",
+          "maximum_relative_modulation_entity_id": "Entidad number que limita el nivel de modulación en porcentaje.",
+          "maximum_setpoint_entity_id": "Entidad number que limita la temperatura de impulsión en la propia caldera.",
+          "pressure_entity_id": "Sensor con la presión de agua del sistema de calefacción.",
+          "hot_water_active_entity_id": "Sensor binario que está activo mientras la caldera calienta agua caliente sanitaria.",
+          "hot_water_enabled_entity_id": "Interruptor o input_boolean que permite a la caldera calentar agua caliente sanitaria.",
+          "hot_water_setpoint_entity_id": "Entidad number que fija la temperatura del agua caliente sanitaria.",
+          "fault_entity_id": "Sensor binario que está activo mientras la caldera indica una avería.",
+          "fault_code_entity_id": "Sensor con el código de avería que indica la caldera.",
+          "minimum_setpoint": "Solo se usa sin entidad de punto de ajuste: la temperatura de caldera para sistemas de agua caliente; use 100 para calefacción eléctrica."
+        },
+        "description": "Asigne las entidades de una integración existente (por ejemplo ebusd, Modbus o una integración del fabricante) a lo que SAT lee y controla. Con solo una entidad de calefacción, SAT enciende y apaga la calefacción; con una entidad de punto de ajuste, SAT regula la temperatura de impulsión. Todo lo demás es opcional y activa la función correspondiente.",
+        "title": "Caldera mediante entidades de Home Assistant"
+      },
       "user": {
         "description": "SAT es un termostato inteligente capaz de autoajustarse para optimizar el control de temperatura. Seleccione el modo que se ajuste a su sistema de calefacción.",
         "menu_options": {
@@ -171,7 +213,8 @@
           "serial": "Puerta de enlace serial (p. ej., OpenTherm)",
           "esphome": "ESPHome (Servicios y sensores del sistema)",
           "simulator": "Puerta de enlace simulada (Solo para desarrolladores)",
-          "switch": "Termostato PID (Modo Modulación de Ancho de Pulso Encendido/Apagado)"
+          "switch": "Termostato PID (Modo Modulación de Ancho de Pulso Encendido/Apagado)",
+          "entities": "Entidades de Home Assistant (cualquier integración de caldera)"
         },
         "title": "Smart Autotune Thermostat (SAT)"
       },

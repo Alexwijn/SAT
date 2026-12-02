@@ -105,6 +105,22 @@ CONF_MAXIMUM_BOILER_PRESSURE = "maximum_boiler_pressure"
 CONF_MAXIMUM_PRESSURE_DROP_RATE = "maximum_pressure_drop_rate"
 CONF_PRESSURE_MAX_VALUE_AGE = "pressure_max_value_age"
 
+# Entities a boiler is read and commanded through in the entities mode.
+CONF_FAULT_ENTITY_ID = "fault_entity_id"
+CONF_FLAME_ENTITY_ID = "flame_entity_id"
+CONF_HEATER_ENTITY_ID = "heater_entity_id"
+CONF_PRESSURE_ENTITY_ID = "pressure_entity_id"
+CONF_SETPOINT_ENTITY_ID = "setpoint_entity_id"
+CONF_FAULT_CODE_ENTITY_ID = "fault_code_entity_id"
+CONF_HOT_WATER_ACTIVE_ENTITY_ID = "hot_water_active_entity_id"
+CONF_FLOW_TEMPERATURE_ENTITY_ID = "flow_temperature_entity_id"
+CONF_MAXIMUM_SETPOINT_ENTITY_ID = "maximum_setpoint_entity_id"
+CONF_HOT_WATER_ENABLED_ENTITY_ID = "hot_water_enabled_entity_id"
+CONF_HOT_WATER_SETPOINT_ENTITY_ID = "hot_water_setpoint_entity_id"
+CONF_RETURN_TEMPERATURE_ENTITY_ID = "return_temperature_entity_id"
+CONF_RELATIVE_MODULATION_ENTITY_ID = "relative_modulation_entity_id"
+CONF_MAXIMUM_RELATIVE_MODULATION_ENTITY_ID = "maximum_relative_modulation_entity_id"
+
 # Heating system configuration keys.
 CONF_HEATING_MODE = "heating_mode"
 CONF_HEATING_SYSTEM = "heating_system"

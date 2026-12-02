@@ -10,11 +10,21 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.sat.config_flow import SatFlowHandler
 from custom_components.sat.const import (
     CONF_AUTOMATIC_GAINS,
+    CONF_DEVICE,
+    CONF_FLAME_ENTITY_ID,
+    CONF_FLOW_TEMPERATURE_ENTITY_ID,
+    CONF_FORCE_PULSE_WIDTH_MODULATION,
+    CONF_HEATER_ENTITY_ID,
     CONF_HEATING_SYSTEM,
     CONF_INSIDE_SENSOR_ENTITY_ID,
+    CONF_MANUFACTURER,
+    CONF_MINIMUM_SETPOINT,
+    CONF_MODE,
     CONF_NAME,
     CONF_OUTSIDE_SENSOR_ENTITY_ID,
     CONF_OVERSHOOT_PROTECTION,
+    CONF_PRESSURE_ENTITY_ID,
+    CONF_SETPOINT_ENTITY_ID,
     CONF_WIND_SENSOR_ENTITY_ID,
     DOMAIN,
     OPTIONS_DEFAULTS,
@@ -24,6 +34,17 @@ from custom_components.sat.types import HeatingSystem
 from tests.const import DEFAULT_USER_DATA, make_config
 
 SENSORS = {CONF_INSIDE_SENSOR_ENTITY_ID: "sensor.inside", CONF_OUTSIDE_SENSOR_ENTITY_ID: ["weather.home"]}
+
+HEATER_ENTITIES = {CONF_NAME: "Test", CONF_HEATER_ENTITY_ID: "switch.boiler_heating", CONF_MINIMUM_SETPOINT: 55}
+
+MODULATING_ENTITIES = {
+    CONF_NAME: "Test",
+    CONF_MINIMUM_SETPOINT: 50,
+    CONF_FLAME_ENTITY_ID: "binary_sensor.boiler_flame",
+    CONF_HEATER_ENTITY_ID: "switch.boiler_heating",
+    CONF_SETPOINT_ENTITY_ID: "number.boiler_setpoint",
+    CONF_FLOW_TEMPERATURE_ENTITY_ID: "sensor.boiler_flow",
+}
 
 
 def _sensors_flow(hass) -> SatFlowHandler:
@@ -114,6 +135,143 @@ async def test_system_configuration_offers_the_window_close_delay(hass):
 
 def test_existing_entries_have_no_window_close_delay():
     assert make_config().sensors.window_minimum_closed_time_seconds == 0
+
+
+async def test_entities_flow_creates_a_modulating_entry(hass):
+    flow = hass.config_entries.flow
+
+    with patch("custom_components.sat.async_setup_entry", return_value=True):
+        result = await flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+        result = await flow.async_configure(result["flow_id"], {"next_step_id": "entities"})
+        result = await flow.async_configure(result["flow_id"], MODULATING_ENTITIES)
+        result = await flow.async_configure(result["flow_id"], SENSORS)
+        assert result["step_id"] == "heating_system"
+
+        result = await flow.async_configure(result["flow_id"], {CONF_HEATING_SYSTEM: HeatingSystem.RADIATORS})
+        result = await flow.async_configure(result["flow_id"], {})
+        result = await flow.async_configure(result["flow_id"], {CONF_AUTOMATIC_GAINS: True})
+        result = await flow.async_configure(result["flow_id"], {CONF_MANUFACTURER: "Other"})
+        await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"][CONF_MODE] == SatMode.ENTITIES
+    assert result["data"][CONF_DEVICE] == "number.boiler_setpoint"
+    assert CONF_MINIMUM_SETPOINT not in result["data"]
+
+    entities = SatConfig(entry_id="flow", data=result["data"], options=OPTIONS_DEFAULTS).entities
+
+    assert entities.pressure_entity_id is None
+    assert entities.heater_entity_id == "switch.boiler_heating"
+    assert entities.setpoint_entity_id == "number.boiler_setpoint"
+    assert entities.flame_entity_id == "binary_sensor.boiler_flame"
+    assert entities.flow_temperature_entity_id == "sensor.boiler_flow"
+
+
+async def test_entities_flow_with_a_heater_alone_skips_the_heating_system(hass):
+    flow = hass.config_entries.flow
+
+    with patch("custom_components.sat.async_setup_entry", return_value=True):
+        result = await flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+        result = await flow.async_configure(result["flow_id"], {"next_step_id": "entities"})
+        result = await flow.async_configure(result["flow_id"], HEATER_ENTITIES)
+        result = await flow.async_configure(result["flow_id"], SENSORS)
+        assert result["step_id"] == "areas"
+
+        result = await flow.async_configure(result["flow_id"], {})
+        result = await flow.async_configure(result["flow_id"], {CONF_AUTOMATIC_GAINS: True})
+        result = await flow.async_configure(result["flow_id"], {CONF_MANUFACTURER: "Other"})
+        await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"][CONF_DEVICE] == "switch.boiler_heating"
+    assert result["data"][CONF_MINIMUM_SETPOINT] == 55
+
+
+async def test_entities_step_requires_a_heater_or_a_setpoint(hass):
+    flow_handler = SatFlowHandler()
+    flow_handler.hass = hass
+
+    result = await flow_handler.async_step_entities({CONF_NAME: "Test", CONF_MINIMUM_SETPOINT: 50, CONF_PRESSURE_ENTITY_ID: "sensor.boiler_pressure"})
+
+    assert result["step_id"] == "entities"
+    assert result["errors"] == {"base": "heater_or_setpoint_required"}
+
+
+async def test_entities_step_requires_flame_and_flow_temperature_with_a_setpoint(hass):
+    flow_handler = SatFlowHandler()
+    flow_handler.hass = hass
+
+    result = await flow_handler.async_step_entities({CONF_NAME: "Test", CONF_MINIMUM_SETPOINT: 50, CONF_SETPOINT_ENTITY_ID: "number.boiler_setpoint"})
+
+    assert result["step_id"] == "entities"
+    assert result["errors"] == {CONF_FLAME_ENTITY_ID: "required_with_setpoint", CONF_FLOW_TEMPERATURE_ENTITY_ID: "required_with_setpoint"}
+
+
+async def test_reconfiguring_entities_drops_cleared_entities_and_keeps_the_device(hass):
+    data = {**DEFAULT_USER_DATA, **MODULATING_ENTITIES, CONF_MODE: SatMode.ENTITIES, CONF_DEVICE: "number.old_setpoint", CONF_PRESSURE_ENTITY_ID: "sensor.boiler_pressure"}
+    entry = MockConfigEntry(domain=DOMAIN, data=data, options={})
+    entry.add_to_hass(hass)
+
+    flow_handler = SatFlowHandler()
+    flow_handler.hass = hass
+    flow_handler.context = {"entry_id": entry.entry_id}
+
+    result = await flow_handler.async_step_reconfigure()
+    assert result["step_id"] == "entities"
+
+    result = await flow_handler.async_step_entities(MODULATING_ENTITIES)
+    assert result["step_id"] == "sensors"
+
+    assert flow_handler.data[CONF_PRESSURE_ENTITY_ID] is None
+    assert flow_handler.data[CONF_DEVICE] == "number.old_setpoint"
+    assert flow_handler.data[CONF_SETPOINT_ENTITY_ID] == "number.boiler_setpoint"
+
+
+async def test_reconfiguring_other_modes_starts_at_the_sensors(hass):
+    entry = MockConfigEntry(domain=DOMAIN, data=DEFAULT_USER_DATA, options={})
+    entry.add_to_hass(hass)
+
+    flow_handler = SatFlowHandler()
+    flow_handler.hass = hass
+    flow_handler.context = {"entry_id": entry.entry_id}
+
+    result = await flow_handler.async_step_reconfigure()
+
+    assert result["step_id"] == "sensors"
+
+
+async def _advanced_options(hass, data: dict) -> set[str]:
+    entry = MockConfigEntry(domain=DOMAIN, data={**DEFAULT_USER_DATA, **data}, options={})
+    entry.add_to_hass(hass)
+
+    result = await hass.config_entries.options.async_init(entry.entry_id, context={"show_advanced_options": True})
+    result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "advanced"})
+
+    return {str(key) for key in result["data_schema"].schema}
+
+
+async def test_entities_with_a_setpoint_offer_forced_pulse_width_modulation(hass):
+    assert CONF_FORCE_PULSE_WIDTH_MODULATION in await _advanced_options(hass, {**MODULATING_ENTITIES, CONF_MODE: SatMode.ENTITIES})
+
+
+async def test_entities_with_a_heater_alone_do_not_offer_forced_pulse_width_modulation(hass):
+    assert CONF_FORCE_PULSE_WIDTH_MODULATION not in await _advanced_options(hass, {**HEATER_ENTITIES, CONF_MODE: SatMode.ENTITIES})
+
+
+def test_entities_step_describes_every_field_in_every_language():
+    fields = {str(key) for key in SatFlowHandler._create_entities_schema().schema}
+
+    for file in sorted((Path(__file__).parent.parent / "custom_components" / "sat" / "translations").glob("*.json")):
+        config = json.loads(file.read_text())["config"]
+        step = config["step"]["entities"]
+
+        assert step["title"], file.stem
+        assert step["description"], file.stem
+        assert set(step["data"]) == fields, file.stem
+        assert set(step["data_description"]) == fields, file.stem
+        assert config["step"]["user"]["menu_options"]["entities"], file.stem
+        assert config["error"]["required_with_setpoint"], file.stem
+        assert config["error"]["heater_or_setpoint_required"], file.stem
 
 
 def test_window_close_delay_is_translated_in_every_language():
