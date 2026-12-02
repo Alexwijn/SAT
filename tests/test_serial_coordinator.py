@@ -1,6 +1,7 @@
 """Unit tests for the serial coordinator."""
 
 import asyncio
+import inspect
 from unittest.mock import Mock
 
 import pytest
@@ -82,7 +83,7 @@ async def test_serial_coordinator_manages_subscription(hass, serial_gateway_monk
 
     assert gateway.subscriptions == [coordinator._publish_callback]
 
-    assert asyncio.iscoroutinefunction(coordinator._publish_callback)
+    assert inspect.iscoroutinefunction(coordinator._publish_callback)
 
     await coordinator.async_setup()
     await hass.async_block_till_done()
