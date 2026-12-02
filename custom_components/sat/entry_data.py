@@ -305,7 +305,7 @@ class SatConfig:
 
     @property
     def limits(self) -> LimitsConfig:
-        heating_system = self.data.get(CONF_HEATING_SYSTEM, HeatingSystem.RADIATORS)
+        heating_system = self.heating_system
         maximum_setpoint_value = self.options.get(CONF_MAXIMUM_SETPOINT)
 
         if maximum_setpoint_value is None:
@@ -316,7 +316,7 @@ class SatConfig:
 
         return LimitsConfig(
             minimum_setpoint=float(self.data.get(CONF_MINIMUM_SETPOINT, self.options.get(CONF_MINIMUM_SETPOINT))),
-            maximum_setpoint=float(maximum_setpoint_value),
+            maximum_setpoint=min(float(maximum_setpoint_value), heating_system.maximum_setpoint),
 
             maximum_consumption=float(self.options.get(CONF_MAXIMUM_CONSUMPTION)),
             minimum_consumption=float(self.options.get(CONF_MINIMUM_CONSUMPTION)),

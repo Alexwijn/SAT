@@ -192,6 +192,25 @@ def test_heat_pump_on_phase_lasts_the_minimum_on_time(heat_pump_pwm: PWM):
     assert heat_pump_pwm.status is PWMStatus.OFF
 
 
+@pytest.mark.parametrize("ratio, expected", [(0.05, (0, 7200)), (0.15, (600, 3400)), (0.50, (1800, 1800)), (0.85, (3400, 600)), (0.95, (7200, 0))])
+def test_one_cycle_per_hour_keeps_the_minimum_on_and_off_time(ratio, expected):
+    config = PwmConfig(
+        cycles_per_hour=1,
+        duty_cycle_seconds=780,
+        minimum_on_time_seconds=600,
+        maximum_relative_modulation=100,
+        force_pulse_width_modulation=False,
+    )
+    pwm = PWM(config, HeatingSystem.UNDERFLOOR)
+    pwm._effective_on_temperature = 40.0
+
+    base_offset = pwm._heating_system.base_offset
+    on_time, off_time = pwm._calculate_duty_cycle(base_offset + ratio * (40.0 - base_offset), _make_device_state())
+
+    assert on_time == pytest.approx(expected[0], abs=1)
+    assert off_time == pytest.approx(expected[1], abs=1)
+
+
 def test_low_duty_residual_dhw_flame_does_not_start_cycle(pwm: PWM):
     """A flame left over from a hot water pulse must not grant the minimum on-time."""
     boiler_temperature = 50.0

@@ -177,6 +177,11 @@ class HeatSource(StrEnum):
         """Return the most cycles an hour that leave room for the minimum on and off time."""
         return 3600 // (2 * self.minimum_on_time_seconds)
 
+    @property
+    def highest_cycles_per_hour_choice(self) -> int:
+        """Return the highest cycles per hour setting that is offered."""
+        return min(4, self.maximum_cycles_per_hour)
+
 
 class HeatingSystem(StrEnum):
     UNKNOWN = "unknown"
@@ -186,6 +191,16 @@ class HeatingSystem(StrEnum):
     @property
     def base_offset(self) -> float:
         return 20 if self == HeatingSystem.UNDERFLOOR else 27.2
+
+    @property
+    def maximum_setpoint(self) -> float:
+        """Return the highest flow temperature that can be configured."""
+        return 55 if self == HeatingSystem.UNDERFLOOR else 100
+
+    @property
+    def cycles_per_hour_choices(self) -> int:
+        """Return how many cycles per hour settings are offered."""
+        return 3 if self == HeatingSystem.UNDERFLOOR else 2
 
 
 class HeatingMode(StrEnum):

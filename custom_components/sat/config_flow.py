@@ -19,13 +19,14 @@ from . import SatDataUpdateCoordinatorFactory
 from .const import *
 from .coordinator import SatDataUpdateCoordinator
 from .entry_data import SatConfig, SatMode
-from .helpers import calculate_default_maximum_setpoint, snake_case
+from .helpers import calculate_default_maximum_setpoint, clamp, snake_case
 from .manufacturer import ManufacturerFactory, MANUFACTURERS
 from .presets import PRESET_TEMPERATURE_KEYS
 from .types import HeatSource, HeatingSystem, HeatingMode
 from .validators import valid_serial_device
 
 DEFAULT_NAME = "Living Room"
+CYCLES_PER_HOUR_LABELS = ["Low", "Normal", "High"]
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -703,8 +704,9 @@ class SatOptionsFlowHandler(config_entries.OptionsFlow):
         schema = {}
         options = await self.get_options()
 
-        default_maximum_setpoint = calculate_default_maximum_setpoint(self._config_entry.data.get(CONF_HEATING_SYSTEM))
-        maximum_setpoint = float(options.get(CONF_MAXIMUM_SETPOINT, default_maximum_setpoint))
+        heating_system = SatConfig(entry_id=self._config_entry.entry_id, data=self._config_entry.data, options=options).heating_system
+        default_maximum_setpoint = calculate_default_maximum_setpoint(heating_system)
+        maximum_setpoint = min(float(options.get(CONF_MAXIMUM_SETPOINT, default_maximum_setpoint)), heating_system.maximum_setpoint)
 
         if len(self._config_entry.data.get(CONF_ROOMS, [])) > 0 and not self._rooms_only:
             schema[vol.Required(CONF_HEATING_MODE, default=str(options[CONF_HEATING_MODE]))] = selector.SelectSelector(
@@ -715,7 +717,7 @@ class SatOptionsFlowHandler(config_entries.OptionsFlow):
             )
 
         schema[vol.Required(CONF_MAXIMUM_SETPOINT, default=maximum_setpoint)] = selector.NumberSelector(
-            selector.NumberSelectorConfig(min=10, max=100, step=1, unit_of_measurement="°C")
+            selector.NumberSelectorConfig(min=10, max=heating_system.maximum_setpoint, step=1, unit_of_measurement="°C")
         )
 
         schema[vol.Required(CONF_HEATING_CURVE_COEFFICIENT, default=options[CONF_HEATING_CURVE_COEFFICIENT])] = selector.NumberSelector(
@@ -850,25 +852,19 @@ class SatOptionsFlowHandler(config_entries.OptionsFlow):
 
         schema_entries: list[tuple[Marker, Any]] = []
 
-        heat_source = SatConfig(entry_id=self._config_entry.entry_id, data=self._config_entry.data, options=options).heat_source
-        cycles_per_hour = min(int(options[CONF_CYCLES_PER_HOUR]), heat_source.maximum_cycles_per_hour)
+        config = SatConfig(entry_id=self._config_entry.entry_id, data=self._config_entry.data, options=options)
+        choices = config.heating_system.cycles_per_hour_choices
+        highest_cycles_per_hour = config.heat_source.highest_cycles_per_hour_choice
+        lowest_cycles_per_hour = highest_cycles_per_hour - choices + 1
+        cycles_per_hour = int(clamp(int(options[CONF_CYCLES_PER_HOUR]), lowest_cycles_per_hour, highest_cycles_per_hour))
 
-        if heat_source == HeatSource.HEAT_PUMP:
-            schema_entries.append((
-                vol.Required(CONF_CYCLES_PER_HOUR, default=str(cycles_per_hour)),
-                selector.SelectSelector(selector.SelectSelectorConfig(mode=SelectSelectorMode.DROPDOWN, options=[
-                    selector.SelectOptionDict(value="2", label="Normal (2x per hour)"),
-                    selector.SelectOptionDict(value="3", label="High (3x per hour)"),
-                ])),
-            ))
-        else:
-            schema_entries.append((
-                vol.Required(CONF_CYCLES_PER_HOUR, default=str(cycles_per_hour)),
-                selector.SelectSelector(selector.SelectSelectorConfig(mode=SelectSelectorMode.DROPDOWN, options=[
-                    selector.SelectOptionDict(value="3", label="Normal (3x per hour)"),
-                    selector.SelectOptionDict(value="4", label="High (4x per hour)"),
-                ])),
-            ))
+        schema_entries.append((
+            vol.Required(CONF_CYCLES_PER_HOUR, default=str(cycles_per_hour)),
+            selector.SelectSelector(selector.SelectSelectorConfig(mode=SelectSelectorMode.DROPDOWN, options=[
+                selector.SelectOptionDict(value=str(lowest_cycles_per_hour + index), label=f"{label} ({lowest_cycles_per_hour + index}x per hour)")
+                for index, label in enumerate(CYCLES_PER_HOUR_LABELS[-choices:])
+            ])),
+        ))
 
         schema_entries.append((vol.Required(CONF_SYNC_CLIMATES_WITH_MODE, default=options[CONF_SYNC_CLIMATES_WITH_MODE]), bool))
         schema_entries.append((vol.Required(CONF_SENSOR_MAX_VALUE_AGE, default=options[CONF_SENSOR_MAX_VALUE_AGE]), selector.TimeSelector()))

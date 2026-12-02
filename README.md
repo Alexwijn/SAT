@@ -323,7 +323,7 @@ To map more entities later, use Reconfigure on the integration.
 *Maximum Setpoint*:
 You can choose the max water setpoint for your system.
 For radiator installations, it is recommended to choose a value between 55-75 °C.
-For underfloor installations, the recommended max water setpoint is 50 °C.
+For underfloor installations, the recommended max water setpoint is 50 °C. To protect the floor SAT does not accept more than 55 °C for underfloor, and limits a higher value that was set before to 55 °C.
 
 > [!NOTE]
 >  Radiators: Higher Max water setpoint values will cause a more aggressive warm-up.
@@ -376,7 +376,7 @@ Pick a room, tick the presets it has its own temperature for and set them. The H
 
 ## System Configuration tab:
 
-*Duty Cycles per hour*: The maximum amount of duty cycles per hour. The available options depend on the heat source (Boiler: 3-4x, Heat Pump: 2-3x). With Pulse Width Modulation a boiler runs and rests for at least 3 minutes, a heat pump for at least 10 minutes, so that its compressor is not started for short runs.
+*Duty Cycles per hour*: The maximum amount of duty cycles per hour. The available options depend on the heat source (Boiler: 3-4x, Heat Pump: 2-3x). Underfloor adds one lower option (Boiler: 2x, Heat Pump: 1x), because a floor holds its heat long enough for fewer and longer cycles. With Pulse Width Modulation a boiler runs and rests for at least 3 minutes, a heat pump for at least 10 minutes, so that its compressor is not started for short runs.
 
 *Synchronize climates with mode*: Also set HVAC mode on room climates when it changes on the main SAT climate entity.
 
