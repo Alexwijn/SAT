@@ -42,6 +42,7 @@ from .inside_temperature import InsideTemperature
 from .outside_temperature import OutsideTemperature
 from .pid import PID, PID_UPDATE_INTERVAL
 from .preheat import PreheatEstimate, PreheatForecast, PreheatMonitor
+from .residual_heat import ResidualHeatMonitor
 from .room_balance import BoilerObservation, MAIN_ROOM_ID, RoomBalanceMonitor, RoomObservation, RoomSignals
 from .seasonal_curve import SeasonalCurveMonitor
 from .solar_gain import SolarGainController, SolarGainSample, SolarGainSignals, SolarGainSnapshot
@@ -107,6 +108,7 @@ class SatDemandControl:
         self._seasonal_curve = SeasonalCurveMonitor(self._config.entry_id)
         self._room_balance = RoomBalanceMonitor(self._config.entry_id, self.areas.ids())
         self._preheat = PreheatMonitor(self._config.entry_id)
+        self._residual_heat = ResidualHeatMonitor(self._config.entry_id, self._config.residual_heat_compensation)
         self._efficiency = EfficiencyMonitor(self._config.entry_id, ensure_list(self._config.sensors.outside_sensor_entity_id))
         self._warm_up = WarmUpEstimator()
         self._temperature_history = TemperatureHistory()
@@ -223,6 +225,11 @@ class SatDemandControl:
     def preheat(self) -> PreheatMonitor:
         """Return the preheat monitor."""
         return self._preheat
+
+    @property
+    def residual_heat(self) -> ResidualHeatMonitor:
+        """Return the residual heat monitor."""
+        return self._residual_heat
 
     @property
     def room_balance(self) -> RoomBalanceMonitor:
@@ -437,6 +444,7 @@ class SatDemandControl:
         await self._seasonal_curve.async_added_to_hass(self._hass)
         await self._room_balance.async_added_to_hass(self._hass)
         await self._preheat.async_added_to_hass(self._hass)
+        await self._residual_heat.async_added_to_hass(self._hass)
         await self._efficiency.async_added_to_hass(self._hass)
         await self.areas.async_added_to_hass(self._hass, self._coordinator.id)
 
@@ -503,6 +511,7 @@ class SatDemandControl:
         await self._efficiency.async_will_remove_from_hass()
         await self._room_balance.async_save_data()
         await self._preheat.async_save_data()
+        await self._residual_heat.async_save_data()
 
         for area in self.areas.items():
             await area.async_will_remove_from_hass()
@@ -587,6 +596,9 @@ class SatDemandControl:
         self._curve_advice_sample = None
         temperature_state = self.temperature_state
 
+        for area in self.areas.items():
+            area.residual_heat_offset = 0.0
+
         if not self._config.rooms_only and temperature_state is None:
             _LOGGER.debug("Skipping control loop for %s because temperature is not available.", self._id)
             return
@@ -617,7 +629,7 @@ class SatDemandControl:
 
         if temperature_state is not None:
             self.pid.update(
-                temperature_state,
+                temperature_state.lowered_by(self._residual_heat.offset(MAIN_ROOM_ID)),
                 freeze_integral=self._solar_gain_snapshot.active and self._config.solar_gain.freeze_integral,
             )
 
@@ -685,6 +697,7 @@ class SatDemandControl:
                     and not self._coordinator.hot_water_active
             ),
             enabled=self.hvac_mode == HVACMode.HEAT,
+            solar_gain=self._solar_gain_snapshot.active,
             heating=self.hvac_action == HVACAction.HEATING,
             flame_active=self._coordinator.flame_active,
             flow_temperature=self._coordinator.boiler_temperature,
@@ -707,6 +720,10 @@ class SatDemandControl:
 
         self._preheat.observe(boiler, rooms, now)
         self._room_balance.observe(boiler, rooms, now)
+        self._residual_heat.observe(boiler, rooms, now)
+
+        for area in self.areas.items():
+            area.residual_heat_offset = self._residual_heat.offset(area.id)
 
     def _room_observation(self, area: Area, now: float) -> RoomObservation:
         temperature_state = area.temperature_state

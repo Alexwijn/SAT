@@ -130,6 +130,7 @@ class BoilerObservation:
     flame_active: bool
     flow_temperature: Optional[float]
     enabled: bool = False
+    solar_gain: bool = False
     sun_below_horizon: bool = False
     outside_temperature: Optional[float] = None
 

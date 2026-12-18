@@ -25,6 +25,7 @@ from custom_components.sat.const import (
     CONF_OUTSIDE_SENSOR_ENTITY_ID,
     CONF_OVERSHOOT_PROTECTION,
     CONF_PRESSURE_ENTITY_ID,
+    CONF_RESIDUAL_HEAT_COMPENSATION,
     CONF_SETPOINT_ENTITY_ID,
     CONF_WIND_SENSOR_ENTITY_ID,
     DOMAIN,
@@ -280,6 +281,10 @@ async def _advanced_options(hass, data: dict) -> set[str]:
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "advanced"})
 
     return {str(key) for key in result["data_schema"].schema}
+
+
+async def test_advanced_options_offer_residual_heat_compensation(hass):
+    assert CONF_RESIDUAL_HEAT_COMPENSATION in await _advanced_options(hass, {})
 
 
 async def test_entities_with_a_setpoint_offer_forced_pulse_width_modulation(hass):

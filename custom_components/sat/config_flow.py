@@ -894,6 +894,7 @@ class SatOptionsFlowHandler(config_entries.OptionsFlow):
         if not self._rooms_only:
             schema_entries.append((vol.Required(CONF_THERMAL_COMFORT, default=options[CONF_THERMAL_COMFORT]), bool))
 
+        schema_entries.append((vol.Required(CONF_RESIDUAL_HEAT_COMPENSATION, default=options[CONF_RESIDUAL_HEAT_COMPENSATION]), bool))
         schema_entries.append((vol.Required(CONF_SOLAR_GAIN_COMPENSATION, default=options[CONF_SOLAR_GAIN_COMPENSATION]), bool))
         schema_entries.append((vol.Required(CONF_SOLAR_GAIN_FREEZE_INTEGRAL, default=options[CONF_SOLAR_GAIN_FREEZE_INTEGRAL]), bool))
 

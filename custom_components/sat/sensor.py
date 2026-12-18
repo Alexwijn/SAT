@@ -92,6 +92,7 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry, asyn
             SatHeatLossSensor(entry_data.coordinator, entry_data.config, entry_data.heating_control, entry_data.demand_control, MAIN_ROOM_ID),
             SatPreheatRateSensor(entry_data.coordinator, entry_data.config, entry_data.heating_control, entry_data.demand_control, MAIN_ROOM_ID),
             SatTimeOnTargetSensor(entry_data.coordinator, entry_data.config, entry_data.heating_control, entry_data.demand_control, MAIN_ROOM_ID),
+            SatResidualHeatSensor(entry_data.coordinator, entry_data.config, entry_data.heating_control, entry_data.demand_control, MAIN_ROOM_ID),
             SatHeatingCurveSensor(entry_data.coordinator, entry_data.config, entry_data.heating_control, entry_data.demand_control),
         ])
 
@@ -101,6 +102,7 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry, asyn
         sensors.append(SatHeatLossSensor(entry_data.coordinator, entry_data.config, entry_data.heating_control, entry_data.demand_control, entity_id))
         sensors.append(SatPreheatRateSensor(entry_data.coordinator, entry_data.config, entry_data.heating_control, entry_data.demand_control, entity_id))
         sensors.append(SatTimeOnTargetSensor(entry_data.coordinator, entry_data.config, entry_data.heating_control, entry_data.demand_control, entity_id))
+        sensors.append(SatResidualHeatSensor(entry_data.coordinator, entry_data.config, entry_data.heating_control, entry_data.demand_control, entity_id))
 
     if entry_data.coordinator.supports_relative_modulation_management:
         sensors.append(SatCurrentPowerSensor(entry_data.coordinator, entry_data.config, entry_data.heating_control))
@@ -667,6 +669,47 @@ class SatHeatLossSensor(SatDemandControlEntity, SensorEntity):
             return None
 
         return temperature - outside_temperature
+
+
+class SatResidualHeatSensor(SatDemandControlEntity, SensorEntity):
+    _attr_icon = "mdi:radiator"
+    _attr_native_unit_of_measurement = "°C"
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(
+            self,
+            coordinator: SatDataUpdateCoordinator,
+            config: SatConfig,
+            heating_control: SatHeatingControl,
+            demand_control: SatDemandControl,
+            area_id: str,
+    ):
+        super().__init__(coordinator, config, heating_control, demand_control)
+        self._area_id: str = area_id
+
+    @property
+    def name(self) -> str:
+        return "Residual Heat" if self._area_id == MAIN_ROOM_ID else f"Residual Heat ({self._area_id})"
+
+    @property
+    def native_value(self) -> Optional[float]:
+        return self._demand_control.residual_heat.learned(self._area_id).rise
+
+    @property
+    def extra_state_attributes(self) -> Mapping[str, Any]:
+        learned = self._demand_control.residual_heat.learned(self._area_id)
+
+        return {
+            "offset": learned.offset,
+            "minutes": learned.minutes,
+            "episodes": learned.episodes,
+            "compensating": self._demand_control.residual_heat.offset(self._area_id) > 0,
+        }
+
+    @property
+    def unique_id(self) -> str:
+        return f"{self._config.entry_id}-{self._area_id}-residual-heat"
 
 
 class SatCurrentPowerSensor(SatEntity, SensorEntity):

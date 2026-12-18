@@ -197,6 +197,10 @@ class SatConfig:
         return bool(self.data.get(CONF_OVERSHOOT_PROTECTION, self.options.get(CONF_OVERSHOOT_PROTECTION)))
 
     @property
+    def residual_heat_compensation(self) -> bool:
+        return bool(self.options.get(CONF_RESIDUAL_HEAT_COMPENSATION))
+
+    @property
     def frost_protection_temperature(self) -> float:
         return float(self.options.get(CONF_FROST_PROTECTION_TEMPERATURE) or 0.0)
 

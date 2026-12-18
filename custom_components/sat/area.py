@@ -88,6 +88,7 @@ class Area:
         # Create controllers.
         self.heating_curve: HeatingCurve = HeatingCurve.from_config(config)
         self.pid: PID = PID.from_config(self.heating_curve, config)
+        self.residual_heat_offset: float = 0.0
         self._temperature_history: TemperatureHistory = TemperatureHistory()
         self._target_temperature: Optional[float] = None
         self._target_temperature_changed_at: Optional[float] = None
@@ -321,7 +322,7 @@ class Area:
             self._target_temperature = temperature_state.setpoint
             self._target_temperature_changed_at = now
 
-        self.pid.update(temperature_state)
+        self.pid.update(temperature_state.lowered_by(self.residual_heat_offset))
         self._temperature_history.record(temperature_state.error, now)
 
 

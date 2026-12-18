@@ -46,7 +46,7 @@ OpenTherm ( MQTT / Serial / ESPHome / EMS-ESP / OTThing ):
 - Solar gain compensation to adjust heating based on passive solar heating
 - Boiler pressure monitoring
 - Adaptive preheat, presence, and holiday automation blueprints
-- Long-term insights: boiler trends, room balance, time on target and heat loss per room, a seasonal heating curve fit and heating efficiency (see [Insights](#insights))
+- Long-term insights: boiler trends, room balance, time on target, heat loss and residual heat per room, a seasonal heating curve fit and heating efficiency (see [Insights](#insights))
 - Config entry diagnostics for easy issue reporting
 
 PID ON/OFF thermostat:
@@ -446,7 +446,7 @@ SAT releases the boiler when it unloads, when Home Assistant stops, and when it 
 
 # Insights
 
-SAT learns from your home over days and seasons and reports what it finds. These are advice only: none of them change how your heating is controlled. The thresholds behind them are starting estimates, so treat a warning as something to check rather than a diagnosis.
+SAT learns from your home over days and seasons and reports what it finds. These are advice only: none of them change how your heating is controlled, except Residual Heat once you switch its option on. The thresholds behind them are starting estimates, so treat a warning as something to check rather than a diagnosis.
 
 ## Heating Efficiency
 
@@ -482,6 +482,12 @@ One sensor per room, plus one for the main climate, showing the share of the tim
 ## Heat Loss
 
 One sensor per room, plus one for the main climate, showing how fast the room would cool right now with the heating off, in °C per hour. SAT measures how quickly each room cools at night while the boiler is off, and scales that to the current difference between the room and the outside temperature. The `time_constant_hours` attribute is the measurement itself: the hours it takes the room to lose about two thirds of its difference with outside, so a higher number means a room that holds its heat better. It needs 3 measured nights in the last 14 days, and a night only counts when the room is at least 5 °C warmer than outside and cools for 2 hours without a window open. Heat from neighbouring rooms, people and appliances slows the cooling, so compare a room with itself over time rather than with another home.
+
+## Residual Heat
+
+One sensor per room, plus one for the main climate, showing how much the room keeps warming after a warm-up lets go, in °C. Radiators and floors are still hot when the room is nearly at its target, and that heat is what carries a room past it. SAT follows every warm-up that starts at least 1 °C below the target, and measures how far the temperature still climbs once the room is within 0.1 °C of where SAT was aiming. The `minutes` attribute shows how long that climb takes and `episodes` how many warm-ups are behind the number. It needs 3 warm-ups, and skips one with an open window, solar gain, or a target that changes on the way.
+
+On its own this is a measurement. With *Residual heat compensation* switched on under *Advanced*, SAT uses it: during a warm-up it aims below the target by the `offset` attribute, which is the learned rise minus 0.1 °C and never more than 0.5 °C, and lets the residual heat carry the room the rest of the way. It never asks for less heat than holding the target takes, and goes back to the real target when the room stops warming or makes no progress for 45 minutes. The `compensating` attribute is on while a room is being held back this way.
 
 ## Boiler Trends
 

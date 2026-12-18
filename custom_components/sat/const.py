@@ -68,6 +68,7 @@ CONF_PUSH_SETPOINT_TO_THERMOSTAT = "push_setpoint_to_thermostat"
 CONF_WINDOW_MINIMUM_OPEN_TIME = "window_minimum_open_time"
 CONF_WINDOW_MINIMUM_CLOSED_TIME = "window_minimum_closed_time"
 CONF_THERMAL_COMFORT = "thermal_comfort"
+CONF_RESIDUAL_HEAT_COMPENSATION = "residual_heat_compensation"
 CONF_SOLAR_GAIN_COMPENSATION = "solar_gain_compensation"
 CONF_SOLAR_GAIN_MIN_ELEVATION = "solar_gain_min_elevation"
 CONF_SOLAR_GAIN_MIN_RISE_PER_HOUR = "solar_gain_min_rise_per_hour"
@@ -159,6 +160,7 @@ OPTIONS_DEFAULTS = {
     CONF_SIMULATION: False,
     CONF_WINDOW_SENSORS: [],
     CONF_THERMAL_COMFORT: False,
+    CONF_RESIDUAL_HEAT_COMPENSATION: False,
     CONF_SOLAR_GAIN_COMPENSATION: False,
     CONF_SOLAR_GAIN_MIN_ELEVATION: 12.0,
     CONF_SOLAR_GAIN_MIN_RISE_PER_HOUR: 0.6,
