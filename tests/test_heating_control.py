@@ -726,6 +726,57 @@ async def test_fresh_ignition_without_return_temperature_holds_from_the_flow(has
     assert heating_control.control_setpoint == 37.0 + OPTIONS_DEFAULTS[CONF_FLAME_OFF_SETPOINT_OFFSET_CELSIUS]
 
 
+async def test_flame_off_hold_setpoint_falls_back_to_flow_when_return_is_zero(hass, monkeypatch, coordinator):
+    _update_coordinator_config(coordinator)
+    monkeypatch.setattr(type(coordinator), "return_temperature", property(lambda self: 0.0))
+
+    heating_control = SatHeatingControl(hass=hass, coordinator=coordinator, config=coordinator._config)
+    _enable_pwm(heating_control, PWMStatus.ON)
+    monkeypatch.setattr(heating_control._pwm, "update", lambda *args, **kwargs: None)
+
+    await coordinator.async_set_heater_state(HeaterState.OFF)
+    await coordinator.async_set_boiler_temperature(45.0)
+    heating_control._control_setpoint = MINIMUM_SETPOINT
+
+    await heating_control.update(_make_demand(40.0))
+
+    assert heating_control.control_setpoint == 55.0
+
+
+async def test_flame_off_hold_setpoint_falls_back_to_flow_when_return_is_nan(hass, monkeypatch, coordinator):
+    _update_coordinator_config(coordinator)
+    monkeypatch.setattr(type(coordinator), "return_temperature", property(lambda self: float("nan")))
+
+    heating_control = SatHeatingControl(hass=hass, coordinator=coordinator, config=coordinator._config)
+    _enable_pwm(heating_control, PWMStatus.ON)
+    monkeypatch.setattr(heating_control._pwm, "update", lambda *args, **kwargs: None)
+
+    await coordinator.async_set_heater_state(HeaterState.OFF)
+    await coordinator.async_set_boiler_temperature(45.0)
+    heating_control._control_setpoint = MINIMUM_SETPOINT
+
+    await heating_control.update(_make_demand(40.0))
+
+    assert heating_control.control_setpoint == 55.0
+
+
+async def test_flame_off_hold_setpoint_uses_valid_return_temperature(hass, monkeypatch, coordinator):
+    _update_coordinator_config(coordinator)
+    monkeypatch.setattr(type(coordinator), "return_temperature", property(lambda self: 40.0))
+
+    heating_control = SatHeatingControl(hass=hass, coordinator=coordinator, config=coordinator._config)
+    _enable_pwm(heating_control, PWMStatus.ON)
+    monkeypatch.setattr(heating_control._pwm, "update", lambda *args, **kwargs: None)
+
+    await coordinator.async_set_heater_state(HeaterState.OFF)
+    await coordinator.async_set_boiler_temperature(30.0)
+    heating_control._control_setpoint = MINIMUM_SETPOINT
+
+    await heating_control.update(_make_demand(40.0))
+
+    assert heating_control.control_setpoint == 55.0
+
+
 async def _saturated_demand(heating_control, coordinator, monkeypatch, target_changed_seconds_ago: float) -> None:
     _enable_pwm(heating_control, PWMStatus.ON)
     monkeypatch.setattr(heating_control._pwm, "update", lambda *args, **kwargs: None)

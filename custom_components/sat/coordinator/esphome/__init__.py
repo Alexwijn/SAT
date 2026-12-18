@@ -25,6 +25,7 @@ from homeassistant.helpers.event import async_track_time_interval
 
 from .. import SatDataUpdateCoordinator
 from ...entry_data import SatConfig
+from ...helpers import float_value
 from ...types import HeaterState
 
 if TYPE_CHECKING:
@@ -385,7 +386,7 @@ class SatEspHomeCoordinator(SatDataUpdateCoordinator):
         if state is None or getattr(state, "missing_state", False):
             return None
 
-        return state.state
+        return float_value(state.state)
 
     def _get_binary_sensor_value(self, entity_key: Optional[EspHomeEntityKey]) -> Optional[bool]:
         """Read a binary sensor value from the ESPHome state cache."""

@@ -604,13 +604,22 @@ class SatHeatingControl:
 
     def _flame_off_hold_setpoint_for(self, device_state: DeviceState) -> Optional[float]:
         """Return the setpoint that keeps a burner asking for heat, from the return or else the flow temperature."""
-        if (reference_temperature := device_state.return_temperature) is None:
-            reference_temperature = device_state.flow_temperature
+        reference_temperature = self._usable_temperature(device_state.return_temperature)
+        if reference_temperature is None:
+            reference_temperature = self._usable_temperature(device_state.flow_temperature)
 
         if reference_temperature is None:
             return None
 
         return clamp(reference_temperature + self._config.flame_off_setpoint_offset_celsius, COLD_SETPOINT, self._config.limits.maximum_setpoint)
+
+    def _usable_temperature(self, temperature: Optional[float]) -> Optional[float]:
+        """Return the temperature when it is a finite, positive reading, else None."""
+        value = float_value(temperature)
+        if value is None or value <= 0:
+            return None
+
+        return value
 
     def _elapsed_since_flame_on(self) -> float:
         """The tracker may not have seen the current ignition yet, in which case the flame has just come on."""

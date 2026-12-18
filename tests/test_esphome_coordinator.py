@@ -349,6 +349,15 @@ async def test_missing_state_returns_none(esphome_coordinator, runtime_data):
     assert esphome_coordinator.boiler_temperature is None
 
 
+@pytest.mark.asyncio
+async def test_nan_sensor_state_returns_none(esphome_coordinator, runtime_data):
+    """A sensor reporting NaN with missing_state False should read as None."""
+    esphome_coordinator._keys = KEYS
+    runtime_data.state[SensorState][2] = SensorState(key=2, state=float("nan"), missing_state=False)  # t_ret
+
+    assert esphome_coordinator.return_temperature is None
+
+
 # ── New Home Assistant state key tests ────────────────────────────────────────
 
 
