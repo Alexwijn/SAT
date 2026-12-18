@@ -13,9 +13,11 @@ from custom_components.sat.const import (
     CONF_FLOW_SETPOINT_OFFSET_CELSIUS,
     CONF_FORCE_PULSE_WIDTH_MODULATION,
     CONF_HEATING_SYSTEM,
+    CONF_MAXIMUM_SETPOINT,
     CONF_MINIMUM_SETPOINT,
     CONF_MODE,
     CONF_MODULATION_SUPPRESSION_DELAY_SECONDS,
+    CONF_MODULATION_SUPPRESSION_OFFSET_CELSIUS,
     CONF_OVERSHOOT_PROTECTION,
     HEATER_STARTUP_TIMEFRAME,
     SATURATION_SUSTAIN_SECONDS,
@@ -205,6 +207,38 @@ async def test_pwm_suppression_applied(hass, coordinator, monkeypatch):
     await heating_control.update(_make_demand(40.0))
 
     assert heating_control.control_setpoint == 49.0
+
+
+@pytest.mark.parametrize(("flow_temperature", "expected_setpoint"), [(70.0, 55.0), (40.0, 38.0), (5.0, MINIMUM_SETPOINT)])
+async def test_pwm_suppression_setpoint_stays_within_the_limits(hass, coordinator, monkeypatch, flow_temperature, expected_setpoint):
+    coordinator._config = SatConfig(
+        entry_id="test",
+        data={
+            CONF_MODE: SatMode.FAKE.value,
+            CONF_MINIMUM_SETPOINT: 40.0,
+            CONF_OVERSHOOT_PROTECTION: True,
+            CONF_HEATING_SYSTEM: HeatingSystem.RADIATORS,
+        },
+        options={
+            **OPTIONS_DEFAULTS,
+            CONF_MAXIMUM_SETPOINT: 55.0,
+            CONF_MODULATION_SUPPRESSION_OFFSET_CELSIUS: 2.0,
+        },
+    )
+
+    heating_control = SatHeatingControl(hass=hass, coordinator=coordinator, config=coordinator._config)
+    _enable_pwm(heating_control, PWMStatus.ON)
+    monkeypatch.setattr(heating_control._pwm, "update", lambda *args, **kwargs: None)
+
+    await coordinator.async_set_heater_state(HeaterState.ON)
+    await coordinator.async_set_boiler_temperature(flow_temperature)
+    heating_control._device_tracker._last_flame_on_at = timestamp() - (
+            OPTIONS_DEFAULTS[CONF_MODULATION_SUPPRESSION_DELAY_SECONDS] + 1
+    )
+
+    await heating_control.update(_make_demand(45.0))
+
+    assert heating_control.control_setpoint == expected_setpoint
 
 
 async def test_pwm_flame_off_return_offset(hass, monkeypatch, coordinator):
