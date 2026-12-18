@@ -321,7 +321,7 @@ class BoilerHealthMonitor:
         """Track the day rollover and sample the pressure while the boiler is cold."""
         accumulator = self._accumulator(now)
 
-        if pressure is None or state.flame_active or state.flow_temperature is None:
+        if float_value(pressure) is None or state.flame_active or state.flow_temperature is None:
             return
 
         if state.flow_temperature > COLD_BOILER_MAXIMUM_CELSIUS:
@@ -343,10 +343,10 @@ class BoilerHealthMonitor:
         accumulator = self._accumulator(cycle.end)
         accumulator.on_seconds.append(cycle.duration)
 
-        if (delta := cycle.metrics.flow_return_delta.p50) is not None:
+        if float_value(delta := cycle.metrics.flow_return_delta.p50) is not None:
             accumulator.flow_return_deltas.append(delta)
 
-        if outside_temperature is not None:
+        if float_value(outside_temperature) is not None:
             accumulator.outside_temperatures.append(outside_temperature)
 
         self._schedule_save(cycle.end)
