@@ -54,11 +54,9 @@ class SatFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
             "esphome",
             "serial",
             "switch",
-            "entities"
+            "entities",
+            "simulator"
         ]
-
-        if self.show_advanced_options:
-            menu_options.append("simulator")
 
         return self.async_show_menu(step_id="user", menu_options=menu_options)
 
@@ -684,16 +682,13 @@ class SatOptionsFlowHandler(config_entries.OptionsFlow):
         return self._config_entry.data.get(CONF_INSIDE_SENSOR_ENTITY_ID) is None
 
     async def async_step_init(self, _user_input: Optional[dict[str, Any]] = None):
-        menu_options = ["general", "presets", "system_configuration"]
+        menu_options = ["general", "presets", "system_configuration", "advanced"]
 
         if len(self._config_entry.data.get(CONF_ROOMS) or []) > 0:
             menu_options.insert(2, "room_presets")
 
         if self._config_entry.data.get(CONF_ROOMS) or self._config_entry.data.get(CONF_RADIATORS):
             menu_options.insert(menu_options.index("system_configuration"), "room_sensors")
-
-        if self.show_advanced_options:
-            menu_options.append("advanced")
 
         return self.async_show_menu(
             step_id="init",

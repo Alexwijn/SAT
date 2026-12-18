@@ -91,11 +91,17 @@ def test_existing_entries_without_wind_sensors_have_none():
     assert make_config().sensors.wind_sensor_entity_id == []
 
 
+async def test_user_menu_offers_the_simulator(hass):
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
+
+    assert result["menu_options"][-1] == "simulator"
+
+
 async def test_new_entry_enables_overshoot_protection(hass):
     flow = hass.config_entries.flow
 
     with patch("custom_components.sat.async_setup_entry", return_value=True):
-        result = await flow.async_init(DOMAIN, context={"source": SOURCE_USER, "show_advanced_options": True})
+        result = await flow.async_init(DOMAIN, context={"source": SOURCE_USER})
         result = await flow.async_configure(result["flow_id"], {"next_step_id": "simulator"})
         result = await flow.async_configure(result["flow_id"], {CONF_NAME: "Test"})
         result = await flow.async_configure(result["flow_id"], SENSORS)
@@ -277,7 +283,7 @@ async def _advanced_options(hass, data: dict) -> set[str]:
     entry = MockConfigEntry(domain=DOMAIN, data={**DEFAULT_USER_DATA, **data}, options={})
     entry.add_to_hass(hass)
 
-    result = await hass.config_entries.options.async_init(entry.entry_id, context={"show_advanced_options": True})
+    result = await hass.config_entries.options.async_init(entry.entry_id)
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "advanced"})
 
     return {str(key) for key in result["data_schema"].schema}

@@ -103,10 +103,9 @@ async def test_options_menu_offers_room_sensors_when_there_are_climates(hass, da
     entry.add_to_hass(hass)
 
     result = await hass.config_entries.options.async_init(entry.entry_id)
-    menu_options = [option for option in result["menu_options"] if option != "advanced"]
 
-    assert ("room_sensors" in menu_options) is offered
-    assert menu_options[-1] == "system_configuration"
+    assert ("room_sensors" in result["menu_options"]) is offered
+    assert result["menu_options"][-2:] == ["system_configuration", "advanced"]
 
 
 async def test_options_flow_lists_every_climate_by_name_with_its_sensor(hass):

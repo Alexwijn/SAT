@@ -434,7 +434,7 @@ async def test_advanced_options_offer_valve_control_when_there_are_valves(hass, 
     entry = MockConfigEntry(domain=DOMAIN, data={**DEFAULT_USER_DATA, **data}, options={})
     entry.add_to_hass(hass)
 
-    result = await hass.config_entries.options.async_init(entry.entry_id, context={"show_advanced_options": True})
+    result = await hass.config_entries.options.async_init(entry.entry_id)
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "advanced"})
 
     assert (CONF_VALVE_CONTROL in {str(key) for key in result["data_schema"].schema}) is offered

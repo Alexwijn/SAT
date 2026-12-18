@@ -402,9 +402,6 @@ A `sensor_temperature_id` attribute on the climate entity does the same and keep
 
 ## Advanced Tab
 
-> [!NOTE]
-> This tab is only visible when Home Assistant's advanced mode is enabled in your user profile.
-
 *Simulation*: Enable simulation mode for testing.
 
 *Error Monitoring*: Enable error monitoring via Sentry for diagnostics.
