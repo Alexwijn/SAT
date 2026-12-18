@@ -135,6 +135,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigE
         }),
         "room_balance": _safe(lambda: {room_id: asdict(demand_control.room_balance.balance(room_id)) for room_id in [MAIN_ROOM_ID, *demand_control.areas.ids()]}),
         "residual_heat": _safe(lambda: {room_id: asdict(demand_control.residual_heat.learned(room_id)) for room_id in [MAIN_ROOM_ID, *demand_control.areas.ids()]}),
+        "valves": _safe(lambda: {"mode": demand_control.valves.mode, "recognised": [asdict(status) for status in demand_control.valves.statuses]}),
         "open_windows": _safe(lambda: [room_id for room_id in [MAIN_ROOM_ID, *demand_control.areas.ids()] if demand_control.window_drop.is_open(room_id)]),
         "heating_failure": _safe(lambda: {room_id: demand_control.heating_failure.failure(room_id) for room_id in [MAIN_ROOM_ID, *demand_control.areas.ids()]}),
         "time_on_target": _safe(lambda: {room_id: asdict(demand_control.room_balance.time_on_target(room_id)) for room_id in [MAIN_ROOM_ID, *demand_control.areas.ids()]}),

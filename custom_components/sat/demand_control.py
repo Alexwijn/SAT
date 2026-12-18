@@ -50,11 +50,12 @@ from .solar_gain import SolarGainController, SolarGainSample, SolarGainSignals, 
 from .summer_simmer import SummerSimmer
 from .temperature.history import TemperatureHistory, TemperatureStatistics
 from .temperature.state import TemperatureState
-from .types import ControlSignal, FailSafePhase, HeatingBlock, HeatingFailure, HeatingMode, InsideSource
+from .types import ControlSignal, FailSafePhase, HeatingBlock, HeatingFailure, HeatingMode, InsideSource, ValveControlMode
 from .warm_up import WARM_UP_MINIMUM_ERROR_CELSIUS, WarmUpEstimator
 from .watchdog import ControlWatchdog
 from .wind import WIND_HISTORY_STARTUP_DELAY_SECONDS, WindHistory, WindMonitor, WindReading
 from .wind_sensitivity import WIND_SENSITIVITY_UPDATE_INTERVAL, WindSensitivityMonitor
+from .valves import RoomValveRequest, ValveControl, ValveOpeningShare
 from .window_drop import WindowDropMonitor
 
 ATTR_WARM_UP_RATE_PER_HOUR = "warm_up_rate_per_hour"
@@ -113,6 +114,7 @@ class SatDemandControl:
         self._residual_heat = ResidualHeatMonitor(self._config.entry_id, self._config.residual_heat_compensation)
         self._window_drop = WindowDropMonitor(self._config.window_drop_detection)
         self._heating_failure = HeatingFailureMonitor()
+        self._valves = ValveControl(self._hass, self._config)
         self._efficiency = EfficiencyMonitor(self._config.entry_id, ensure_list(self._config.sensors.outside_sensor_entity_id))
         self._warm_up = WarmUpEstimator()
         self._temperature_history = TemperatureHistory()
@@ -239,6 +241,11 @@ class SatDemandControl:
     def window_drop(self) -> WindowDropMonitor:
         """Return the monitor of windows recognised from temperature drops."""
         return self._window_drop
+
+    @property
+    def valves(self) -> ValveControl:
+        """Return the control of the recognised radiator valves."""
+        return self._valves
 
     @property
     def heating_failure(self) -> HeatingFailureMonitor:
@@ -393,7 +400,7 @@ class SatDemandControl:
             if state.state == HVACMode.OFF:
                 continue
 
-            if Area.reports_block(state):
+            if Area.reports_block(state) or self._valves.closes(entity_id):
                 continue
 
             # If the thermostat reports that it is heating, we can assume the valves are open
@@ -526,6 +533,7 @@ class SatDemandControl:
         await self._room_balance.async_save_data()
         await self._preheat.async_save_data()
         await self._residual_heat.async_save_data()
+        await self._valves.async_release()
 
         for room_id in [MAIN_ROOM_ID, *self.areas.ids()]:
             for failure in HeatingFailure:
@@ -611,24 +619,27 @@ class SatDemandControl:
     @callback
     def control_pid(self, _time: Optional[datetime] = None) -> None:
         """Control the PID controller of the primary room and feed the monitors."""
+        now = event_timestamp(_time)
         self._curve_advice_sample = None
         temperature_state = self.temperature_state
 
         for area in self.areas.items():
             area.window_open = False
+            area.valve_closed = False
             area.residual_heat_offset = 0.0
 
         if not self._config.rooms_only and temperature_state is None:
             _LOGGER.debug("Skipping control loop for %s because temperature is not available.", self._id)
+            self._valves.update({}, now)
             return
 
-        now = event_timestamp(_time)
         self._wind.observe(self._hass, now)
 
         if temperature_state is not None and self._inside_source != InsideSource.SENSOR:
             self._solar_gain_snapshot = SolarGainSnapshot(active=False, rise_per_hour=None, sun_elevation=None)
             self._warm_up.update(active=False, temperature=temperature_state.current, timestamp=now)
             self.pid.update(temperature_state)
+            self._valves.update({}, now)
             return
 
         if temperature_state is not None:
@@ -752,8 +763,40 @@ class SatDemandControl:
         for area in self.areas.items():
             area.residual_heat_offset = self._residual_heat.offset(area.id)
 
+        self._valves.update(self._valve_requests(temperature_state), now)
+
+        for area in self.areas.items():
+            area.valve_closed = self._valves.is_closed(area.id)
+
         if windows_changed:
             self.async_update_listeners()
+
+    def _valve_requests(self, temperature_state: Optional[TemperatureState]) -> dict[str, RoomValveRequest]:
+        """Return what every room asks of its valves while heating is on."""
+        if self.hvac_mode != HVACMode.HEAT or self._valves.mode == ValveControlMode.OFF:
+            return {}
+
+        states = {area.id: area.temperature_state for area in self.areas.items()}
+        outputs = {area.id: area.pid.output for area in self.areas.items() if area.pid.available and states[area.id] is not None}
+
+        if temperature_state is not None and self.pid.available:
+            states[MAIN_ROOM_ID], outputs[MAIN_ROOM_ID] = temperature_state, self.pid.output
+
+        highest = max(outputs.values(), default=MINIMUM_SETPOINT)
+        windows = {area.id for area in self.areas.items() if area.window_open}
+
+        return {
+            room_id: RoomValveRequest(
+                closed=room_id in windows or self._lets_go(room_id, state),
+                opening=ValveOpeningShare.of(outputs[room_id], state.current, highest) if room_id in outputs else None,
+            )
+            for room_id, state in states.items()
+            if state is not None
+        }
+
+    def _lets_go(self, room_id: str, temperature_state: TemperatureState) -> bool:
+        """Return whether a recovering room is close enough to its target for its residual heat to carry it there."""
+        return 0 < temperature_state.error <= self._residual_heat.offset(room_id)
 
     def _room_signals(self, room_id: str) -> RoomSignalReading:
         """Return what the device of a room reports, with a window recognised from its temperature counted as open."""

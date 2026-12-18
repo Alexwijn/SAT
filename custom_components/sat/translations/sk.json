@@ -245,6 +245,7 @@
           "maximum_pressure_drop_rate": "Maximálny pokles tlaku za hodinu",
           "pressure_max_value_age": "Maximálny vek hodnoty tlaku",
           "residual_heat_compensation": "Kompenzácia zvyškového tepla",
+          "valve_control": "Ovládanie ventilov",
           "simulation": "Simulácia",
           "solar_gain_compensation": "Kompenzácia solárnych ziskov",
           "solar_gain_freeze_integral": "Zmraziť integrál pri solárnom zisku",
@@ -312,7 +313,8 @@
           "general": "Všeobecné",
           "presets": "Predvoľby",
           "system_configuration": "Konfigurácia systému",
-          "room_presets": "Predvoľby izieb"
+          "room_presets": "Predvoľby izieb",
+          "room_sensors": "Snímače miestností"
         }
       },
       "presets": {
@@ -375,6 +377,10 @@
           "fixed": "Predvoľby nikdy nemenia cieľovú teplotu tejto izby.",
           "own": "Iba zaškrtnuté predvoľby používajú teplotu nastavenú nižšie; ostatné sa riadia predvoľbou domu."
         }
+      },
+      "room_sensors": {
+        "title": "Snímače miestností",
+        "description": "Vyberte snímač teploty každej miestnosti a radiátora. Teplota miestnosti sa potom číta z neho a už nie z entity climate, a ovládanie ventilov ju posiela ventilu. Miestnosť nechajte prázdnu, ak má ďalej používať svoju entitu climate."
       }
     }
   },
@@ -488,6 +494,14 @@
         "sleep": "Spánok",
         "away": "Mimo domu",
         "activity": "Aktivita"
+      }
+    },
+    "valve_control": {
+      "options": {
+        "off": "Vypnuté",
+        "temperature": "Posielať teplotu miestnosti",
+        "steering": "Posielať teplotu miestnosti a zatvárať skôr",
+        "opening": "Nastavovať otvorenie ventilu, kde je to možné"
       }
     }
   }

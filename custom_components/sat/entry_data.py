@@ -8,7 +8,7 @@ from sentry_sdk import Client
 
 from .const import *
 from .helpers import calculate_default_maximum_setpoint, convert_time_str_to_seconds, float_value
-from .types import HeatSource, HeatingSystem, HeatingMode
+from .types import HeatSource, HeatingSystem, HeatingMode, ValveControlMode
 
 if TYPE_CHECKING:
     from homeassistant.core import Event, HomeAssistant
@@ -201,6 +201,10 @@ class SatConfig:
         return bool(self.options.get(CONF_RESIDUAL_HEAT_COMPENSATION))
 
     @property
+    def valve_control(self) -> ValveControlMode:
+        return ValveControlMode(self.options.get(CONF_VALVE_CONTROL) or ValveControlMode.OFF)
+
+    @property
     def frost_protection_temperature(self) -> float:
         return float(self.options.get(CONF_FROST_PROTECTION_TEMPERATURE) or 0.0)
 
@@ -220,6 +224,11 @@ class SatConfig:
     @property
     def rooms(self) -> list[str]:
         return self.data.get(CONF_ROOMS) or []
+
+    @property
+    def room_sensors(self) -> dict[str, str]:
+        """Return the temperature sensor chosen for each climate entity."""
+        return dict(self.options.get(CONF_ROOM_SENSORS) or {})
 
     @property
     def thermostat(self) -> Optional[str]:

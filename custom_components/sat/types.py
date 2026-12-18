@@ -119,6 +119,14 @@ class HeatingBlock(StrEnum):
     VALVES_CLOSED = "valves_closed"
 
 
+class ValveControlMode(StrEnum):
+    """How far the recognised radiator valves are commanded."""
+    OFF = "off"
+    OPENING = "opening"
+    STEERING = "steering"
+    TEMPERATURE = "temperature"
+
+
 class HeatingFailure(StrEnum):
     """How the heating of a room fails."""
     NOT_WARMING = "room_not_warming"

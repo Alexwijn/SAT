@@ -245,6 +245,7 @@
           "maximum_pressure_drop_rate": "Caída de presión máxima por hora",
           "pressure_max_value_age": "Edad máxima del valor de presión",
           "residual_heat_compensation": "Compensación del calor residual",
+          "valve_control": "Control de válvulas",
           "simulation": "Simulación",
           "solar_gain_compensation": "Compensación de ganancia solar",
           "solar_gain_freeze_integral": "Congelar integral durante ganancia solar",
@@ -312,7 +313,8 @@
           "general": "General",
           "presets": "Pre ajustes",
           "system_configuration": "Configuración del Sistema",
-          "room_presets": "Preajustes por habitación"
+          "room_presets": "Preajustes por habitación",
+          "room_sensors": "Sensores de habitación"
         }
       },
       "presets": {
@@ -375,6 +377,10 @@
           "fixed": "Los preajustes nunca cambian la temperatura objetivo de esta habitación.",
           "own": "Solo los preajustes marcados usan la temperatura indicada abajo; los demás siguen el preajuste de la casa."
         }
+      },
+      "room_sensors": {
+        "title": "Sensores de habitación",
+        "description": "Elige el sensor de temperatura de cada habitación y radiador. La temperatura de la habitación se lee entonces de ese sensor y ya no de la entidad climate, y el control de válvulas la envía a la válvula. Deja una habitación vacía para seguir usando su entidad climate."
       }
     }
   },
@@ -488,6 +494,14 @@
         "sleep": "Dormir",
         "away": "Ausente",
         "activity": "Actividad"
+      }
+    },
+    "valve_control": {
+      "options": {
+        "off": "Desactivado",
+        "temperature": "Enviar la temperatura de la habitación",
+        "steering": "Enviar la temperatura de la habitación y cerrar antes",
+        "opening": "Fijar la apertura de la válvula donde sea posible"
       }
     }
   }

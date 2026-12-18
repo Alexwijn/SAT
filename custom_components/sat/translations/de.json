@@ -245,6 +245,7 @@
           "maximum_pressure_drop_rate": "Maximaler Druckabfall pro Stunde",
           "pressure_max_value_age": "Maximales Alter des Druckwerts",
           "residual_heat_compensation": "Restwärme-Kompensation",
+          "valve_control": "Ventilsteuerung",
           "simulation": "Simulation",
           "solar_gain_compensation": "Solargewinn-Kompensation",
           "solar_gain_freeze_integral": "Integral bei Solargewinn einfrieren",
@@ -312,7 +313,8 @@
           "general": "Allgemein",
           "presets": "Voreinstellungen",
           "system_configuration": "Systemkonfiguration",
-          "room_presets": "Zimmer-Voreinstellungen"
+          "room_presets": "Zimmer-Voreinstellungen",
+          "room_sensors": "Raumsensoren"
         }
       },
       "presets": {
@@ -375,6 +377,10 @@
           "fixed": "Voreinstellungen ändern die Zieltemperatur dieses Zimmers nie.",
           "own": "Nur die angekreuzten Voreinstellungen verwenden die unten eingestellte Temperatur; die anderen folgen der Voreinstellung des Hauses."
         }
+      },
+      "room_sensors": {
+        "title": "Raumsensoren",
+        "description": "Wähle den Temperatursensor jedes Raums und Heizkörpers. Die Raumtemperatur wird dann von diesem Sensor gelesen und nicht mehr von der Climate-Entität, und die Ventilsteuerung sendet sie an das Ventil. Lass einen Raum leer, um weiter seine Climate-Entität zu verwenden."
       }
     }
   },
@@ -488,6 +494,14 @@
         "sleep": "Schlafen",
         "away": "Abwesend",
         "activity": "Aktivität"
+      }
+    },
+    "valve_control": {
+      "options": {
+        "off": "Aus",
+        "temperature": "Raumtemperatur senden",
+        "steering": "Raumtemperatur senden und früh schließen",
+        "opening": "Ventilöffnung setzen, wo möglich"
       }
     }
   }

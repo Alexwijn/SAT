@@ -69,6 +69,7 @@ CONF_PUSH_SETPOINT_TO_THERMOSTAT = "push_setpoint_to_thermostat"
 CONF_WINDOW_MINIMUM_OPEN_TIME = "window_minimum_open_time"
 CONF_WINDOW_MINIMUM_CLOSED_TIME = "window_minimum_closed_time"
 CONF_THERMAL_COMFORT = "thermal_comfort"
+CONF_VALVE_CONTROL = "valve_control"
 CONF_RESIDUAL_HEAT_COMPENSATION = "residual_heat_compensation"
 CONF_SOLAR_GAIN_COMPENSATION = "solar_gain_compensation"
 CONF_SOLAR_GAIN_MIN_ELEVATION = "solar_gain_min_elevation"
@@ -91,6 +92,7 @@ CONF_ROOM = "room"
 CONF_ROOM_PRESET_OWN = "own"
 CONF_ROOM_PRESET_FIXED = "fixed"
 CONF_ROOM_PRESETS = "room_presets"
+CONF_ROOM_SENSORS = "room_sensors"
 CONF_ROOM_PRESET_TEMPERATURES = "temperatures"
 CONF_FORCE_PULSE_WIDTH_MODULATION = "force_pulse_width_modulation"
 CONF_TARGET_TEMPERATURE_STEP = "target_temperature_step"
@@ -162,6 +164,7 @@ OPTIONS_DEFAULTS = {
     CONF_WINDOW_SENSORS: [],
     CONF_WINDOW_DROP_DETECTION: False,
     CONF_THERMAL_COMFORT: False,
+    CONF_VALVE_CONTROL: "off",
     CONF_RESIDUAL_HEAT_COMPENSATION: False,
     CONF_SOLAR_GAIN_COMPENSATION: False,
     CONF_SOLAR_GAIN_MIN_ELEVATION: 12.0,
@@ -173,6 +176,7 @@ OPTIONS_DEFAULTS = {
     CONF_SYNC_CLIMATES_WITH_MODE: True,
     CONF_SYNC_CLIMATES_WITH_PRESET: False,
     CONF_ROOM_PRESETS: {},
+    CONF_ROOM_SENSORS: {},
 
     # Simulation parameters.
     CONF_SIMULATED_HEATING: 20,

@@ -245,6 +245,7 @@
           "maximum_pressure_drop_rate": "Maximale drukdaling per uur",
           "pressure_max_value_age": "Maximale leeftijd van de drukwaarde",
           "residual_heat_compensation": "Restwarmtecompensatie",
+          "valve_control": "Kraanregeling",
           "simulation": "Simulatie",
           "solar_gain_compensation": "Compensatie voor zonnewinst",
           "solar_gain_freeze_integral": "Integraal bevriezen bij zonnewinst",
@@ -312,7 +313,8 @@
           "general": "Algemeen",
           "presets": "Voorinstellingen",
           "system_configuration": "Systeemconfiguratie",
-          "room_presets": "Kamervoorinstellingen"
+          "room_presets": "Kamervoorinstellingen",
+          "room_sensors": "Ruimtesensoren"
         }
       },
       "presets": {
@@ -375,6 +377,10 @@
           "fixed": "Voorinstellingen veranderen de doeltemperatuur van deze kamer nooit.",
           "own": "Alleen de aangevinkte voorinstellingen gebruiken de hieronder ingestelde temperatuur; de andere volgen de voorinstelling van het huis."
         }
+      },
+      "room_sensors": {
+        "title": "Ruimtesensoren",
+        "description": "Kies de temperatuursensor van elke ruimte en radiator. De ruimtetemperatuur wordt dan van die sensor gelezen en niet meer van de climate-entiteit, en de kraanregeling stuurt die naar de kraan. Laat een ruimte leeg om de climate-entiteit te blijven gebruiken."
       }
     }
   },
@@ -488,6 +494,14 @@
         "sleep": "Slapen",
         "away": "Afwezig",
         "activity": "Activiteit"
+      }
+    },
+    "valve_control": {
+      "options": {
+        "off": "Uit",
+        "temperature": "Ruimtetemperatuur sturen",
+        "steering": "Ruimtetemperatuur sturen en vroeg sluiten",
+        "opening": "Kraanopening instellen waar mogelijk"
       }
     }
   }

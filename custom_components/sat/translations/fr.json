@@ -245,6 +245,7 @@
           "maximum_pressure_drop_rate": "Chute de pression maximale par heure",
           "pressure_max_value_age": "Âge maximal de la valeur de pression",
           "residual_heat_compensation": "Compensation de la chaleur résiduelle",
+          "valve_control": "Commande des vannes",
           "simulation": "Simulation",
           "solar_gain_compensation": "Compensation des apports solaires",
           "solar_gain_freeze_integral": "Geler l'intégrale pendant l'apport solaire",
@@ -312,7 +313,8 @@
           "general": "Général",
           "presets": "Préréglages",
           "system_configuration": "Configuration du Système",
-          "room_presets": "Préréglages par pièce"
+          "room_presets": "Préréglages par pièce",
+          "room_sensors": "Sondes des pièces"
         }
       },
       "presets": {
@@ -375,6 +377,10 @@
           "fixed": "Les préréglages ne modifient jamais la température cible de cette pièce.",
           "own": "Seuls les préréglages cochés utilisent la température définie ci-dessous ; les autres suivent le préréglage de la maison."
         }
+      },
+      "room_sensors": {
+        "title": "Sondes des pièces",
+        "description": "Choisissez la sonde de température de chaque pièce et de chaque radiateur. La température de la pièce est alors lue sur cette sonde et non plus sur l'entité climate, et la commande des vannes l'envoie à la vanne. Laissez une pièce vide pour continuer à utiliser son entité climate."
       }
     }
   },
@@ -488,6 +494,14 @@
         "sleep": "Sommeil",
         "away": "Absent",
         "activity": "Activité"
+      }
+    },
+    "valve_control": {
+      "options": {
+        "off": "Désactivée",
+        "temperature": "Envoyer la température de la pièce",
+        "steering": "Envoyer la température de la pièce et fermer plus tôt",
+        "opening": "Régler l'ouverture des vannes si possible"
       }
     }
   }

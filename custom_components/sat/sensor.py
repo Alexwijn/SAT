@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from dataclasses import asdict
 from typing import Optional, Mapping, Any
 
 from homeassistant.components.sensor import RestoreSensor, SensorDeviceClass, SensorEntity, SensorStateClass
@@ -26,7 +27,7 @@ from .seasonal_curve import MINIMUM_DAYS as SEASONAL_MINIMUM_DAYS, MINIMUM_HOURS
 from .helpers import float_value, timestamp
 from .preheat import BAND_WIDTH_CELSIUS, PreheatEstimate, PreheatEvaluator
 from .room_balance import FALLING_SHORT_CELSIUS, MAIN_ROOM_ID
-from .types import BoilerStatus, CycleClassification, HeatingCurveRecommendation, RoomBalanceStatus
+from .types import BoilerStatus, CycleClassification, HeatingCurveRecommendation, RoomBalanceStatus, ValveControlMode
 
 ROOM_BALANCE_ISSUES: dict[RoomBalanceStatus, str] = {
     RoomBalanceStatus.ROOM_FAULT: "room_fault",
@@ -103,6 +104,9 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry, asyn
         sensors.append(SatPreheatRateSensor(entry_data.coordinator, entry_data.config, entry_data.heating_control, entry_data.demand_control, entity_id))
         sensors.append(SatTimeOnTargetSensor(entry_data.coordinator, entry_data.config, entry_data.heating_control, entry_data.demand_control, entity_id))
         sensors.append(SatResidualHeatSensor(entry_data.coordinator, entry_data.config, entry_data.heating_control, entry_data.demand_control, entity_id))
+
+    if entry_data.config.valve_control != ValveControlMode.OFF:
+        sensors.append(SatValveControlSensor(entry_data.coordinator, entry_data.config, entry_data.heating_control, entry_data.demand_control))
 
     if entry_data.coordinator.supports_relative_modulation_management:
         sensors.append(SatCurrentPowerSensor(entry_data.coordinator, entry_data.config, entry_data.heating_control))
@@ -710,6 +714,30 @@ class SatResidualHeatSensor(SatDemandControlEntity, SensorEntity):
     @property
     def unique_id(self) -> str:
         return f"{self._config.entry_id}-{self._area_id}-residual-heat"
+
+
+class SatValveControlSensor(SatDemandControlEntity, SensorEntity):
+    _attr_icon = "mdi:pipe-valve"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    @property
+    def name(self) -> str:
+        return "Valve Control"
+
+    @property
+    def native_value(self) -> int:
+        return len(self._demand_control.valves.statuses)
+
+    @property
+    def extra_state_attributes(self) -> Mapping[str, Any]:
+        return {
+            "mode": self._demand_control.valves.mode,
+            "valves": [asdict(status) for status in self._demand_control.valves.statuses],
+        }
+
+    @property
+    def unique_id(self) -> str:
+        return f"{self._config.entry_id}-valve-control"
 
 
 class SatCurrentPowerSensor(SatEntity, SensorEntity):

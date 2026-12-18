@@ -245,6 +245,7 @@
           "maximum_pressure_drop_rate": "Queda de pressão máxima por hora",
           "pressure_max_value_age": "Idade máxima do valor de pressão",
           "residual_heat_compensation": "Compensação do calor residual",
+          "valve_control": "Controlo das válvulas",
           "simulation": "Simulação",
           "solar_gain_compensation": "Compensação de ganho solar",
           "solar_gain_freeze_integral": "Congelar integral durante ganho solar",
@@ -312,7 +313,8 @@
           "general": "Geral",
           "presets": "Predefinições",
           "system_configuration": "Configuração do Sistema",
-          "room_presets": "Predefinições por quarto"
+          "room_presets": "Predefinições por quarto",
+          "room_sensors": "Sensores das divisões"
         }
       },
       "presets": {
@@ -375,6 +377,10 @@
           "fixed": "As predefinições nunca alteram a temperatura alvo deste quarto.",
           "own": "Apenas as predefinições assinaladas usam a temperatura definida abaixo; as restantes seguem a predefinição da casa."
         }
+      },
+      "room_sensors": {
+        "title": "Sensores das divisões",
+        "description": "Escolha o sensor de temperatura de cada divisão e radiador. A temperatura da divisão é então lida a partir desse sensor e já não da entidade climate, e o controlo das válvulas envia-a à válvula. Deixe uma divisão vazia para continuar a usar a sua entidade climate."
       }
     }
   },
@@ -488,6 +494,14 @@
         "sleep": "Dormir",
         "away": "Ausente",
         "activity": "Atividade"
+      }
+    },
+    "valve_control": {
+      "options": {
+        "off": "Desligado",
+        "temperature": "Enviar a temperatura da divisão",
+        "steering": "Enviar a temperatura da divisão e fechar mais cedo",
+        "opening": "Definir a abertura da válvula onde possível"
       }
     }
   }

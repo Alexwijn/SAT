@@ -247,6 +247,7 @@
           "maximum_pressure_drop_rate": "Maximum pressure drop rate",
           "pressure_max_value_age": "Pressure max value age",
           "residual_heat_compensation": "Residual heat compensation",
+          "valve_control": "Valve control",
           "simulation": "Simulation",
           "solar_gain_compensation": "Solar gain compensation",
           "solar_gain_freeze_integral": "Freeze integral during solar gain",
@@ -312,7 +313,8 @@
           "general": "General",
           "presets": "Presets",
           "system_configuration": "System Configuration",
-          "room_presets": "Room Presets"
+          "room_presets": "Room Presets",
+          "room_sensors": "Room Sensors"
         }
       },
       "presets": {
@@ -375,6 +377,10 @@
           "fixed": "Presets never change the target temperature of this room.",
           "own": "Only the ticked presets use the temperature set below; the others follow the house preset."
         }
+      },
+      "room_sensors": {
+        "title": "Room Sensors",
+        "description": "Choose the temperature sensor of every room and radiator. The room temperature is then read from it and no longer from the climate entity, and Valve Control sends it to the valve. Leave a room empty to keep using its climate entity."
       }
     }
   },
@@ -488,6 +494,14 @@
         "sleep": "Sleep",
         "away": "Away",
         "activity": "Activity"
+      }
+    },
+    "valve_control": {
+      "options": {
+        "off": "Off",
+        "temperature": "Send room temperature",
+        "steering": "Send room temperature and close early",
+        "opening": "Set valve opening where possible"
       }
     }
   }

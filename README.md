@@ -40,6 +40,7 @@ OpenTherm ( MQTT / Serial / ESPHome / EMS-ESP / OTThing ):
 - Climate valve offset to decide when a climate valve counts as open
 - Open Window detection, with contact sensors or from a sudden drop in room temperature
 - Heating failure detection: a repair issue for a room that does not warm up, and for one that keeps warming while it needs no heat
+- Valve control for known radiator valves: they regulate on the room sensor, close early for an open window or residual heat, and can be positioned directly where the valve allows it
 - Frost protection that keeps heating when a room gets too cold, even while turned off
 - Domestic hot water control through a water heater entity (setpoint and on/off)
 - Boiler fault reporting with Home Assistant repair issues
@@ -62,6 +63,7 @@ PID ON/OFF thermostat:
 - Climate valve offset to decide when a climate valve counts as open
 - Open Window detection, with contact sensors or from a sudden drop in room temperature
 - Heating failure detection: a repair issue for a room that does not warm up, and for one that keeps warming while it needs no heat
+- Valve control for known radiator valves: they regulate on the room sensor, close early for an open window or residual heat, and can be positioned directly where the valve allows it
 - Frost protection that keeps heating when a room gets too cold, even while turned off
 - Solar gain compensation to adjust heating based on passive solar heating
 
@@ -379,6 +381,11 @@ Predefined temperature settings for different scenarios or activities: Home, Com
 ## Room Presets tab:
 Pick a room, tick the presets it has its own temperature for and set them. The Home temperature is the room's normal target; presets that are not ticked follow it with one rule: a preset only ever lowers the room, relative to its home temperature and never below the house-wide preset, and never raises it. So with Home 21, Sleep 19 and Comfort 23 a bedroom with a home temperature of 18 stays at 18 during Sleep and Comfort and goes to 16 when Away, while a kitchen at 21 goes to 19 and 16. Give the living room its own Comfort value to let it rise, or tick *Leave this room alone* for a room presets must never touch. A room without its own Home temperature uses the house Home temperature. On the first start after this version SAT fills in the home temperatures it had remembered for your rooms.
 
+## Room Sensors tab:
+Choose a temperature sensor for every room and for every radiator of the main room. The temperature of that room is then read from the sensor and no longer from the climate entity, which usually measures next to the radiator and in coarser steps. Leave a room empty to keep using its climate entity. The sensor is also what *Valve Control* sends to the valve of that room.
+
+A `sensor_temperature_id` attribute on the climate entity does the same and keeps working; a sensor chosen here goes first.
+
 ## System Configuration tab:
 
 *Duty Cycles per hour*: The maximum amount of duty cycles per hour. The available options depend on the heat source (Boiler: 3-4x, Heat Pump: 2-3x). Underfloor adds one lower option (Boiler: 2x, Heat Pump: 1x), because a floor holds its heat long enough for fewer and longer cycles. With Pulse Width Modulation a boiler runs and rests for at least 3 minutes, a heat pump for at least 10 minutes, so that its compressor is not started for short runs.
@@ -409,6 +416,19 @@ Pick a room, tick the presets it has its own temperature for and set them. The H
 - *Solar Gain Minimum Rise per Hour*: The minimum temperature rise rate to trigger solar gain detection.
 - *Solar Gain Setpoint Offset*: The offset applied to the setpoint when solar gain is detected.
 - *Solar Gain Freeze Integral*: Freeze the PID integral term during solar gain events to prevent windup.
+
+*Valve Control*: What is sent to the radiator valves recognised among the rooms and the radiators of the main room. A valve is recognised when Zigbee2MQTT added it and it is one of the models below; nothing has to be mapped. Off by default.
+
+| Model | Room temperature | Close early | Valve opening |
+|---|---|---|---|
+| Aqara SRTS-A01 (E1) | yes | yes | no |
+| Sonoff TRVZB | yes | yes | yes, firmware 1.1.4 or newer |
+| Bosch BTH-RA (Radiator thermostat II) | yes | yes | yes |
+| Eurotronic SPZB0001 (Spirit) | no | only with valve opening | yes |
+
+- *Send room temperature*: The valve is switched to its external sensor and sent the temperature of the room sensor, so it regulates on the room and not on the air next to the radiator. The room sensor is the one chosen on the *Room Sensors* tab, the same one that room is read from; radiators of the main room without one get the main inside sensor. A valve without a sensor is left alone. When the sensor stops reporting, the valve is switched back to its own sensor, and the same happens when the integration is unloaded.
+- *Send room temperature and close early*: A valve is also closed when a room has an open window recognised from a temperature drop, and when a warm-up with *Residual heat compensation* is close enough to the target for the stored heat to finish it. This is done by reporting a temperature 2 °C above the setpoint, which makes the valve's own control close it. The room does not count as asking for heat in the meantime. This lasts until the room reaches its target, and never longer than an hour.
+- *Set valve opening where possible*: Valves that take an opening are closed directly, and are opened by the share of heat their room needs next to the room that needs the most: the neediest room is fully open and the others less. Valves that cannot be positioned are handled as in the previous choice. This choice is experimental.
 
 *Force Pulse Width Modulation*: Force PWM mode on (only available for OpenTherm MQTT/Serial and for Home Assistant Entities with a Setpoint entity).
 

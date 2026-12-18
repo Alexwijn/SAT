@@ -22,7 +22,7 @@ from .entry_data import SatConfig, SatMode
 from .helpers import calculate_default_maximum_setpoint, clamp, snake_case
 from .manufacturer import ManufacturerFactory, MANUFACTURERS
 from .presets import PRESET_TEMPERATURE_KEYS
-from .types import HeatSource, HeatingSystem, HeatingMode
+from .types import HeatSource, HeatingSystem, HeatingMode, ValveControlMode
 from .validators import valid_serial_device
 
 DEFAULT_NAME = "Living Room"
@@ -689,6 +689,9 @@ class SatOptionsFlowHandler(config_entries.OptionsFlow):
         if len(self._config_entry.data.get(CONF_ROOMS) or []) > 0:
             menu_options.insert(2, "room_presets")
 
+        if self._config_entry.data.get(CONF_ROOMS) or self._config_entry.data.get(CONF_RADIATORS):
+            menu_options.insert(menu_options.index("system_configuration"), "room_sensors")
+
         if self.show_advanced_options:
             menu_options.append("advanced")
 
@@ -840,6 +843,31 @@ class SatOptionsFlowHandler(config_entries.OptionsFlow):
             description_placeholders={"room": self._room_name(self._room)},
         )
 
+    async def async_step_room_sensors(self, _user_input: Optional[dict[str, Any]] = None):
+        labels = self._room_labels()
+
+        if _user_input is not None:
+            return await self.update_options({CONF_ROOM_SENSORS: {climate_id: _user_input[label] for label, climate_id in labels.items() if _user_input.get(label)}})
+
+        sensors = (await self.get_options()).get(CONF_ROOM_SENSORS) or {}
+
+        return self.async_show_form(
+            step_id="room_sensors",
+            data_schema=vol.Schema({
+                vol.Optional(label, description={"suggested_value": sensors.get(climate_id)}): selector.EntitySelector(
+                    selector.EntitySelectorConfig(domain=sensor.DOMAIN, device_class=sensor.SensorDeviceClass.TEMPERATURE)
+                )
+                for label, climate_id in labels.items()
+            }),
+        )
+
+    def _room_labels(self) -> dict[str, str]:
+        """Return the climate entities of the radiators and rooms, by the name each is listed under."""
+        climates = list(dict.fromkeys([*(self._config_entry.data.get(CONF_RADIATORS) or []), *(self._config_entry.data.get(CONF_ROOMS) or [])]))
+        names = [self._room_name(climate_id) for climate_id in climates]
+
+        return {(name if names.count(name) == 1 else f"{name} ({climate_id})"): climate_id for name, climate_id in zip(names, climates)}
+
     def _room_name(self, entity_id: str) -> str:
         state = self.hass.states.get(entity_id)
 
@@ -897,6 +925,17 @@ class SatOptionsFlowHandler(config_entries.OptionsFlow):
             schema_entries.append((vol.Required(CONF_THERMAL_COMFORT, default=options[CONF_THERMAL_COMFORT]), bool))
 
         schema_entries.append((vol.Required(CONF_RESIDUAL_HEAT_COMPENSATION, default=options[CONF_RESIDUAL_HEAT_COMPENSATION]), bool))
+
+        if self._config_entry.data.get(CONF_ROOMS) or self._config_entry.data.get(CONF_RADIATORS):
+            schema_entries.append((
+                vol.Required(CONF_VALVE_CONTROL, default=str(options[CONF_VALVE_CONTROL])),
+                selector.SelectSelector(selector.SelectSelectorConfig(
+                    mode=SelectSelectorMode.DROPDOWN,
+                    translation_key=CONF_VALVE_CONTROL,
+                    options=[ValveControlMode.OFF, ValveControlMode.TEMPERATURE, ValveControlMode.STEERING, ValveControlMode.OPENING],
+                )),
+            ))
+
         schema_entries.append((vol.Required(CONF_SOLAR_GAIN_COMPENSATION, default=options[CONF_SOLAR_GAIN_COMPENSATION]), bool))
         schema_entries.append((vol.Required(CONF_SOLAR_GAIN_FREEZE_INTEGRAL, default=options[CONF_SOLAR_GAIN_FREEZE_INTEGRAL]), bool))
 
