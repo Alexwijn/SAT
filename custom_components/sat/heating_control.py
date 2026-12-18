@@ -403,6 +403,7 @@ class SatHeatingControl:
 
         self._pwm.enable()
         self._reset_pwm_disable_guards()
+        self._pwm.raise_floor(device_state.flow_temperature)
 
     def _record_requested_setpoint(self, demand: HeatingDemand) -> None:
         self._requested_setpoints.append(RequestedSetpointSample(timestamp=demand.timestamp, setpoint=demand.requested_setpoint))

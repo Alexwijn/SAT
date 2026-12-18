@@ -793,3 +793,29 @@ def test_cycle_dropped_before_ignition_is_not_counted(pwm: PWM):
         pwm.disable()
 
     assert pwm.cycles_this_hour == 0
+
+
+@pytest.mark.parametrize(
+    "floor, flow_temperature, expected",
+    [
+        (None, 47.0, 47.0),
+        (32.0, 47.0, 47.0),
+        (51.0, 47.0, 51.0),
+        (32.0, None, 32.0),
+    ],
+)
+def test_raise_floor_only_lifts_a_lower_floor(pwm: PWM, floor, flow_temperature, expected):
+    pwm._effective_on_temperature = floor
+
+    pwm.raise_floor(flow_temperature)
+
+    assert pwm.state.effective_on_temperature == expected
+
+
+def test_continuous_overshoot_cycle_raises_the_floor(pwm: PWM):
+    pwm._effective_on_temperature = 32.0
+
+    pwm.on_cycle_end(_make_cycle(CycleClassification.OVERSHOOT, control_mode=CycleControlMode.CONTINUOUS))
+
+    assert pwm.enabled is True
+    assert pwm.state.effective_on_temperature == 40.0

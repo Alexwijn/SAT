@@ -295,10 +295,19 @@ class PWM:
 
         self._effective_on_temperature = 0.3 * flow_temperature + 0.7 * self._effective_on_temperature
 
+    def raise_floor(self, flow_temperature: Optional[float]) -> None:
+        """Lift the boiler floor to a flow temperature the boiler overshot at."""
+        if flow_temperature is None or flow_temperature <= (self._effective_on_temperature or 0.0):
+            return
+
+        self._effective_on_temperature = flow_temperature
+        _LOGGER.debug("Raised boiler floor to %.1f°C", flow_temperature)
+
     def on_cycle_end(self, cycle: "Cycle") -> None:
         """Adjust PWM enablement based on the last completed cycle classification."""
         if cycle.control_mode == CycleControlMode.CONTINUOUS:
             if cycle.classification == CycleClassification.OVERSHOOT:
+                self.raise_floor(cycle.tail.flow_temperature.p90)
                 return self.enable()
 
         if cycle.control_mode == CycleControlMode.PWM:
