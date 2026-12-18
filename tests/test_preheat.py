@@ -338,7 +338,7 @@ async def _run_blueprint(hass, climate, ready: datetime, **inputs) -> None:
     inputs = {"climate_entity": climate.entity_id, "ready_time": ready.strftime("%H:%M:%S"), **inputs}
     config = BlueprintInputs(blueprint, {"use_blueprint": {"path": "adaptive_preheat.yaml", "input": inputs}}).async_substitute()
 
-    assert await async_setup_component(hass, "automation", {"automation": {**config, "id": "preheat", "alias": "preheat"}})
+    assert await async_setup_component(hass, "automation", {"automation": {**config, "triggers": [], "id": "preheat", "alias": "preheat"}})
     await hass.services.async_call("automation", "trigger", {"entity_id": "automation.preheat", "skip_condition": False}, blocking=True)
     await hass.async_block_till_done()
 
