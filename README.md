@@ -46,7 +46,7 @@ OpenTherm ( MQTT / Serial / ESPHome / EMS-ESP / OTThing ):
 - Solar gain compensation to adjust heating based on passive solar heating
 - Boiler pressure monitoring
 - Adaptive preheat, presence, and holiday automation blueprints
-- Long-term insights: boiler trends, room balance, a seasonal heating curve fit and heating efficiency (see [Insights](#insights))
+- Long-term insights: boiler trends, room balance, time on target and heat loss per room, a seasonal heating curve fit and heating efficiency (see [Insights](#insights))
 - Config entry diagnostics for easy issue reporting
 
 PID ON/OFF thermostat:
@@ -474,6 +474,14 @@ One sensor per room, plus one for the main climate, comparing how each room is s
 - *Oversupplied*: the room warms quickly while another room is short. Closing its lockshield a little sends more water to the short room.
 - *Sensor mismatch*: the room stays cold but its thermostat rarely asks for heat, so it probably reads warmer than the room. Raises a repair issue.
 - *Device fault*: the thermostat reports a valve alarm. Raises a repair issue.
+
+## Time On Target
+
+One sensor per room, plus one for the main climate, showing the share of the time the room was warm enough over the last 14 days and today: at its target, above it, or less than 0.5 °C below it. SAT checks every 5 minutes while heating is switched on, and skips a room with an open window, a valve alarm, or no target. The time a room needs to warm up after you raise its target counts against it, so a low number in a room that follows a schedule is a reason to try the *Adaptive Preheat* blueprint. The `today` attribute shows the share for today alone, and `hours` how much time the number is based on. It needs an hour of checks before it reports.
+
+## Heat Loss
+
+One sensor per room, plus one for the main climate, showing how fast the room would cool right now with the heating off, in °C per hour. SAT measures how quickly each room cools at night while the boiler is off, and scales that to the current difference between the room and the outside temperature. The `time_constant_hours` attribute is the measurement itself: the hours it takes the room to lose about two thirds of its difference with outside, so a higher number means a room that holds its heat better. It needs 3 measured nights in the last 14 days, and a night only counts when the room is at least 5 °C warmer than outside and cools for 2 hours without a window open. Heat from neighbouring rooms, people and appliances slows the cooling, so compare a room with itself over time rather than with another home.
 
 ## Boiler Trends
 

@@ -22,8 +22,14 @@ from custom_components.sat.diagnostics import async_get_config_entry_diagnostics
 from custom_components.sat.heating_curve import RECOMMENDATION_STEADY_WINDOW_SECONDS
 from custom_components.sat.room_balance import (
     BoilerObservation,
+    COOLING_MINIMUM_DAYS,
     CoolingPoint,
+    EVALUATION_WINDOW_DAYS,
+    FALLING_SHORT_CELSIUS,
     MAIN_ROOM_ID,
+    MINIMUM_TARGET_SAMPLES,
+    RoomBalance,
+    RoomBalanceAccumulator,
     RoomBalanceDay,
     RoomBalanceEvaluator,
     RoomBalanceMonitor,
@@ -34,6 +40,7 @@ from custom_components.sat.room_balance import (
     RoomSignals,
     RoomWarmUpTracker,
     SAMPLE_INTERVAL_SECONDS,
+    TimeOnTarget,
     WarmUpPoint,
 )
 from custom_components.sat.types import HeatingSystem, RoomBalanceStatus
@@ -717,3 +724,236 @@ async def test_blocked_room_is_not_calling(hass, climate, demand_control, domain
     hass.states.async_set(ROOM, HVACMode.HEAT, {"temperature": 21.0, "current_temperature": 19.0, "heating_blocked_by": "devices_released"})
 
     assert demand_control.areas.get(ROOM).is_calling is False
+
+
+def _observe_targets(monitor: RoomBalanceMonitor, shortfalls: list[Optional[float]], start: float = START, enabled: bool = True, **room) -> None:
+    for index, shortfall in enumerate(shortfalls):
+        monitor.observe(_boiler(heating=False, enabled=enabled), [_room(shortfall=shortfall, **room)], start + index * SAMPLE_INTERVAL_SECONDS)
+
+
+def test_time_on_target_counts_the_samples_that_are_warm_enough():
+    monitor = _monitor()
+
+    _observe_targets(monitor, [0.0] * 9 + [1.0] * 3)
+
+    today = monitor.time_on_target_today(ROOM)
+    assert today == TimeOnTarget(days=1, samples=12, on_target_samples=9)
+    assert today.percentage == 75.0
+    assert today.hours == 1.0
+
+
+@pytest.mark.parametrize(("shortfall", "percentage"), [(-2.0, 100.0), (0.0, 100.0), (FALLING_SHORT_CELSIUS - 0.1, 100.0), (FALLING_SHORT_CELSIUS, 0.0), (3.0, 0.0)])
+def test_room_is_on_target_until_it_falls_short(shortfall, percentage):
+    monitor = _monitor()
+
+    _observe_targets(monitor, [shortfall] * MINIMUM_TARGET_SAMPLES)
+
+    assert monitor.time_on_target(ROOM).percentage == percentage
+
+
+def test_time_on_target_needs_an_hour_of_samples():
+    monitor = _monitor()
+
+    _observe_targets(monitor, [0.0] * (MINIMUM_TARGET_SAMPLES - 1))
+
+    assert monitor.time_on_target(ROOM).samples == MINIMUM_TARGET_SAMPLES - 1
+    assert monitor.time_on_target(ROOM).percentage is None
+
+
+def test_time_on_target_is_sampled_once_per_interval():
+    monitor = _monitor()
+
+    monitor.observe(_boiler(enabled=True), [_room(shortfall=0.0)], START)
+    monitor.observe(_boiler(enabled=True), [_room(shortfall=0.0)], START + 60)
+    monitor.observe(_boiler(enabled=True), [_room(shortfall=0.0)], START + SAMPLE_INTERVAL_SECONDS)
+
+    assert monitor.time_on_target_today(ROOM).samples == 2
+
+
+@pytest.mark.parametrize(("enabled", "room"), [
+    (False, {}),
+    (True, {"shortfall": None}),
+    (True, {"signals": RoomSignalReading(window_open=True)}),
+    (True, {"signals": RoomSignalReading(valve_alarm=True)}),
+])
+def test_time_on_target_skips_what_says_nothing_about_the_heating(enabled, room):
+    monitor = _monitor()
+
+    monitor.observe(_boiler(enabled=enabled), [_room(**{"shortfall": 2.0, **room})], START)
+
+    assert monitor.time_on_target(ROOM) == TimeOnTarget()
+
+
+def test_time_on_target_spans_the_recent_days_and_today():
+    monitor = _monitor()
+
+    _observe_targets(monitor, [0.0] * 12)
+    _observe_targets(monitor, [2.0] * 12, start=START + DAY_SECONDS)
+
+    assert monitor.days[0].target_samples == monitor.days[0].on_target_samples == 12
+    assert monitor.time_on_target_today(ROOM).percentage == 0.0
+    assert monitor.time_on_target(ROOM) == TimeOnTarget(days=2, samples=24, on_target_samples=12)
+    assert monitor.time_on_target(ROOM).percentage == 50.0
+    assert monitor.time_on_target(MAIN_ROOM_ID) == TimeOnTarget()
+
+
+def test_time_on_target_leaves_out_days_before_the_window():
+    monitor = _monitor()
+    monitor._current_date = TODAY.isoformat()
+    monitor._days = deque([
+        RoomBalanceDay(date=(TODAY - timedelta(days=EVALUATION_WINDOW_DAYS + 1)).isoformat(), room_id=ROOM, target_samples=100),
+        RoomBalanceDay(date=(TODAY - timedelta(days=EVALUATION_WINDOW_DAYS)).isoformat(), room_id=ROOM, target_samples=24, on_target_samples=24),
+        RoomBalanceDay(date=(TODAY - timedelta(days=1)).isoformat(), room_id=ROOM, sample_count=24),
+    ])
+
+    assert monitor.time_on_target(ROOM) == TimeOnTarget(days=1, samples=24, on_target_samples=24)
+
+
+async def test_time_on_target_survives_a_restart(hass):
+    monitor = _monitor()
+    await monitor.async_added_to_hass(hass)
+
+    _observe_targets(monitor, [0.0] * 12)
+    await monitor.async_save_data()
+
+    restored = _monitor()
+    await restored.async_added_to_hass(hass)
+
+    assert restored.time_on_target_today(ROOM) == TimeOnTarget(days=1, samples=12, on_target_samples=12)
+
+
+async def test_history_stored_before_time_on_target_is_restored(hass, hass_storage):
+    hass_storage["sat.room_balance.entry"] = {
+        "version": 1,
+        "key": "sat.room_balance.entry",
+        "data": {
+            "current_date": TODAY.isoformat(),
+            "current": {ROOM: {"calling_samples": 3, "shortfalls": [0.5]}},
+            "days": [{"date": (TODAY - timedelta(days=1)).isoformat(), "room_id": ROOM, "sample_count": 24, "cooling_time_constant": 40.0}],
+        },
+    }
+
+    monitor = _monitor()
+    await monitor.async_added_to_hass(hass)
+
+    assert monitor.days[0].cooling_time_constant == 40.0
+    assert monitor.time_on_target(ROOM) == TimeOnTarget()
+
+
+def test_heat_loss_follows_the_temperature_difference_with_outside():
+    balance = RoomBalance(cooling_time_constant=50.0, cooling_days=COOLING_MINIMUM_DAYS)
+
+    assert balance.heat_loss(15.0) == 0.3
+    assert balance.heat_loss(-2.0) == 0.0
+    assert balance.heat_loss(None) is None
+
+
+def test_heat_loss_needs_enough_measured_nights():
+    assert RoomBalance(cooling_time_constant=50.0, cooling_days=COOLING_MINIMUM_DAYS - 1).heat_loss(15.0) is None
+    assert RoomBalance(cooling_days=COOLING_MINIMUM_DAYS).heat_loss(15.0) is None
+
+
+def _cooling_days(room_id: str, time_constants: list[float]) -> list[RoomBalanceDay]:
+    days = _days(room_id)
+
+    return [replace(day, cooling_time_constant=time_constant) for day, time_constant in zip(days, time_constants)] + days[len(time_constants):]
+
+
+def test_evaluation_counts_the_days_with_a_cooling_measurement():
+    result = _evaluate(_cooling_days("cold", [40.0, 60.0, 50.0]), _days("a"))
+
+    assert result["cold"].cooling_days == 3
+    assert result["cold"].cooling_time_constant == 50.0
+    assert result["a"].cooling_days == 0
+
+
+def _room_sensor(hass, entry, room_id: str, suffix: str):
+    return hass.states.get(er.async_get(hass).async_get_entity_id("sensor", "sat", f"{entry.entry_id}-{room_id}-{suffix}"))
+
+
+@WITH_ROOM
+async def test_time_on_target_sensor_shows_the_share_of_each_room(room_states, hass, climate, demand_control, coordinator, entry, domains, data, options, config):
+    assert _room_sensor(hass, entry, ROOM, "time-on-target").state == "unknown"
+    assert _room_sensor(hass, entry, MAIN_ROOM_ID, "time-on-target").state == "unknown"
+
+    _inject_days(demand_control.room_balance, [
+        RoomBalanceDay(date=(TODAY - timedelta(days=1)).isoformat(), room_id=ROOM, target_samples=24, on_target_samples=18),
+        RoomBalanceDay(date=(TODAY - timedelta(days=2)).isoformat(), room_id=ROOM, target_samples=24, on_target_samples=24),
+        RoomBalanceDay(date=(TODAY - timedelta(days=1)).isoformat(), room_id=MAIN_ROOM_ID, target_samples=12, on_target_samples=12),
+    ])
+    demand_control.room_balance._current = {ROOM: RoomBalanceAccumulator(target_samples=12, on_target_samples=3)}
+    coordinator.async_update_listeners()
+    await hass.async_block_till_done()
+
+    room, main = _room_sensor(hass, entry, ROOM, "time-on-target"), _room_sensor(hass, entry, MAIN_ROOM_ID, "time-on-target")
+
+    assert float(room.state) == 75.0
+    assert float(main.state) == 100.0
+    assert room.attributes["days"] == 3
+    assert room.attributes["hours"] == 5.0
+    assert room.attributes["today"] == 25.0
+    assert main.attributes["today"] is None
+    assert room.attributes["unit_of_measurement"] == "%"
+    assert room.attributes["tolerance"] == FALLING_SHORT_CELSIUS
+
+
+@WITH_ROOM
+async def test_heat_loss_sensor_shows_how_fast_each_room_cools_right_now(room_states, hass, climate, demand_control, coordinator, entry, domains, data, options, config):
+    assert _room_sensor(hass, entry, ROOM, "heat-loss").state == "unknown"
+    assert _room_sensor(hass, entry, MAIN_ROOM_ID, "heat-loss").state == "unknown"
+
+    _inject_days(demand_control.room_balance, _cooling_days(ROOM, [50.0] * 3) + _cooling_days(MAIN_ROOM_ID, [30.0] * 3))
+    coordinator.async_update_listeners()
+    await hass.async_block_till_done()
+
+    room, main = _room_sensor(hass, entry, ROOM, "heat-loss"), _room_sensor(hass, entry, MAIN_ROOM_ID, "heat-loss")
+
+    assert float(room.state) == 0.28
+    assert float(main.state) == 0.5
+    assert room.attributes["days"] == 3
+    assert room.attributes["time_constant_hours"] == 50.0
+    assert room.attributes["temperature_difference"] == 14.0
+    assert room.attributes["unit_of_measurement"] == "°C/h"
+
+
+@WITH_ROOM
+async def test_heat_loss_sensor_waits_for_enough_nights_and_an_outside_temperature(room_states, hass, climate, demand_control, coordinator, entry, domains, data, options, config):
+    _inject_days(demand_control.room_balance, _cooling_days(ROOM, [50.0] * 2))
+    coordinator.async_update_listeners()
+    await hass.async_block_till_done()
+
+    state = _room_sensor(hass, entry, ROOM, "heat-loss")
+    assert state.state == "unknown"
+    assert state.attributes["days"] == 2
+    assert state.attributes["time_constant_hours"] == 50.0
+
+    _inject_days(demand_control.room_balance, _cooling_days(ROOM, [50.0] * 3))
+    hass.states.async_set("sensor.test_outside_sensor", "unavailable")
+    coordinator.async_update_listeners()
+    await hass.async_block_till_done()
+
+    state = _room_sensor(hass, entry, ROOM, "heat-loss")
+    assert state.state == "unknown"
+    assert state.attributes["temperature_difference"] is None
+
+
+@WITH_ROOM
+@pytest.mark.parametrize(("hvac_mode", "enabled"), [(HVACMode.HEAT, True), (HVACMode.OFF, False)])
+async def test_climate_reports_whether_the_heating_is_switched_on(room_states, hass, climate, demand_control, monkeypatch, domains, data, options, config, hvac_mode, enabled):
+    await climate.async_set_hvac_mode(hvac_mode)
+
+    seen = []
+    monkeypatch.setattr(demand_control.room_balance, "observe", lambda boiler, rooms, now: seen.append(boiler))
+
+    demand_control._record_room_observations(START, SimpleNamespace(error=0.5, current=20.5))
+
+    assert seen[0].enabled is enabled
+
+
+@WITH_ROOM
+async def test_diagnostics_include_the_time_on_target(room_states, hass, climate, entry, domains, data, options, config):
+    diagnostics = await async_get_config_entry_diagnostics(hass, entry)
+
+    assert set(diagnostics["climate"]["time_on_target"]) == {MAIN_ROOM_ID, ROOM}
+    assert set(diagnostics["climate"]["time_on_target"][ROOM]) == {"days", "samples", "on_target_samples"}
+    assert "cooling_days" in diagnostics["climate"]["room_balance"][ROOM]

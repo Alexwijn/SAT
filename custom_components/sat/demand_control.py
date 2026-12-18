@@ -684,6 +684,7 @@ class SatDemandControl:
                     and not self._solar_gain_snapshot.active
                     and not self._coordinator.hot_water_active
             ),
+            enabled=self.hvac_mode == HVACMode.HEAT,
             heating=self.hvac_action == HVACAction.HEATING,
             flame_active=self._coordinator.flame_active,
             flow_temperature=self._coordinator.boiler_temperature,
