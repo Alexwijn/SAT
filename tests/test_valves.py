@@ -156,9 +156,42 @@ async def test_valve_is_sent_the_room_temperature_and_told_to_use_it(hass, sent)
     assert [(status.model, status.temperature, status.closed) for status in control.statuses] == [("SRTS-A01", 19.3, False)]
 
 
+async def test_temperature_is_sent_again_once_the_valve_uses_the_room_sensor(hass, sent):
+    _add_valve(hass, ROOM, AQARA)
+    _set_room(hass, 19.3)
+    control = _control(hass, ValveControlMode.TEMPERATURE)
+    await _update(hass, control, START)
+    sent.clear()
+
+    await _update(hass, control, START + 5)
+    await _update(hass, control, START + 10)
+
+    assert sent == [{"number.bedroom_external_temperature_input": 19.3}]
+
+
+async def test_valve_that_fell_back_to_its_own_sensor_is_sent_the_temperature_again(hass, sent):
+    _add_valve(hass, ROOM, AQARA)
+    _set_room(hass, 19.3)
+    hass.states.async_set("select.bedroom_sensor", "external", {"options": ["internal", "external"]})
+    control = _control(hass, ValveControlMode.TEMPERATURE)
+    await _update(hass, control, START)
+
+    hass.states.async_set("select.bedroom_sensor", "internal", {"options": ["internal", "external"]})
+    await _update(hass, control, START + 5)
+    await _update(hass, control, START + 10)
+    await _update(hass, control, START + 15)
+
+    assert sent == [
+        {"number.bedroom_external_temperature_input": 19.3},
+        {"select.bedroom_sensor": "external"},
+        {"number.bedroom_external_temperature_input": 19.3},
+    ]
+
+
 async def test_temperature_is_only_sent_again_when_it_is_worth_it(hass, sent):
     _add_valve(hass, ROOM, AQARA)
     _set_room(hass, 19.3)
+    hass.states.async_set("select.bedroom_sensor", "external", {"options": ["internal", "external"]})
     control = _control(hass, ValveControlMode.TEMPERATURE)
     await _update(hass, control, START)
     sent.clear()
@@ -299,7 +332,9 @@ async def test_opening_is_set_through_both_degrees_of_a_valve_that_has_them(hass
 
     sent.clear()
     await _update(hass, control, START + MINUTE, RoomValveRequest(opening=48.0))
-    assert sent == []
+    assert sent == [{"number.bedroom_external_temperature_input": 20.0}]
+
+    sent.clear()
 
     await _update(hass, control, START + 2 * MINUTE, RoomValveRequest(opening=61.0))
     assert sent == [{"number.bedroom_valve_opening_degree": 60}, {"number.bedroom_valve_closing_degree": 40}]

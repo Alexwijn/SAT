@@ -251,6 +251,7 @@ class ValveDriver:
         self._mode = mode
         self._valve = valve
         self._closes: bool = False
+        self._engaging: bool = False
         self._opening: Optional[float] = None
         self._positioned: Optional[bool] = None
         self._temperature: Optional[float] = None
@@ -307,17 +308,21 @@ class ValveDriver:
         model = self._valve.model
 
         if temperature is None:
+            self._engaging = False
             self._temperature = None
             self._forget(model.temperature_property)
 
             return self._compact([self._select(model.sensor_switch, False)])
 
+        switch = self._select(model.sensor_switch, True)
+
+        if self._engaging and switch is None:
+            self._forget(model.temperature_property)
+
+        self._engaging = switch is not None
         self._temperature = clamp(round(temperature, 1), 0.0, model.temperature_maximum)
 
-        return self._compact([
-            self._select(model.sensor_switch, True),
-            self._write(model.temperature_property, self._temperature, now),
-        ])
+        return self._compact([switch, self._write(model.temperature_property, self._temperature, now)])
 
     def _unposition(self, now: float) -> list[ValveWrite]:
         """Return the writes that leave the opening to the valve again."""
