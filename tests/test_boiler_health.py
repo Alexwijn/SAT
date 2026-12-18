@@ -9,10 +9,11 @@ from types import SimpleNamespace
 
 import pytest
 from homeassistant.helpers import entity_registry as er, issue_registry as ir
+from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 import custom_components.sat
-from custom_components.sat.boiler_health import BoilerHealthDay, BoilerHealthMonitor, BoilerTrendEvaluator, HISTORY_RETENTION_DAYS, PRESSURE_SAMPLE_INTERVAL_SECONDS
+from custom_components.sat.boiler_health import BoilerHealthAccumulator, BoilerHealthDay, BoilerHealthMonitor, BoilerTrendEvaluator, HISTORY_RETENTION_DAYS, PRESSURE_SAMPLE_INTERVAL_SECONDS, STORAGE_VERSION
 from custom_components.sat.const import CONF_HEATING_SYSTEM, DOMAIN
 from custom_components.sat.device import DeviceState
 from custom_components.sat.diagnostics import async_get_config_entry_diagnostics
@@ -137,6 +138,40 @@ async def test_config_change_clears_cycles_but_keeps_pressure(hass):
 
 
 TODAY = date(2026, 11, 1)
+
+
+async def test_restore_ignores_invalid_stored_values(hass):
+    store = Store(hass, STORAGE_VERSION, "sat.boiler_health.entry")
+    await store.async_save({
+        "fingerprint": "pid-1.5|pwm",
+        "days": [],
+        "current": {
+            "date": TODAY.isoformat(),
+            "pressures": [1.5, float("nan")],
+            "on_seconds": [300.0, None],
+            "flow_return_deltas": [1.5, None, 2.5],
+            "outside_temperatures": [4.0, float("inf")],
+        },
+    })
+
+    monitor = BoilerHealthMonitor(_config())
+    await monitor.async_added_to_hass(hass, "entry")
+
+    monitor.update(_state(), None, START + DAY_SECONDS)
+
+    day = monitor.days[0]
+    assert day.flow_return_delta == 2.0
+    assert day.cold_pressure == 1.5
+    assert day.median_on_seconds == 300.0
+    assert day.outside_temperature == 4.0
+
+
+def test_all_none_values_roll_up_to_none():
+    accumulator = BoilerHealthAccumulator(date=TODAY.isoformat(), flow_return_deltas=[None, None], pressures=[float("nan")])
+    day = accumulator.to_day()
+
+    assert day.flow_return_delta is None
+    assert day.cold_pressure is None
 
 
 def _pressure_days(pressures: list[float]) -> list[BoilerHealthDay]:
