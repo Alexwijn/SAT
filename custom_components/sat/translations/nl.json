@@ -291,6 +291,7 @@
           "maximum_setpoint": "Maximaal Setpoint",
           "proportional": "Proportioneel (kP)",
           "window_sensors": "Contact Sensoren",
+          "window_drop_detection": "Open ramen herkennen aan temperatuurdalingen",
           "heating_mode": "Verwarmingsmodus"
         },
         "data_description": {
@@ -299,7 +300,8 @@
           "integral": "De integraalterm (kI) in de PID-regelaar, verantwoordelijk voor het verminderen van de blijvende fout.",
           "maximum_setpoint": "De optimale temperatuur voor efficiënte werking van de ketel.",
           "proportional": "De proportionele term (kP) in de PID-regelaar, verantwoordelijk voor de directe reactie op fouten.",
-          "window_sensors": "Contact Sensoren die het systeem activeren wanneer een raam of deur voor een periode geopend is."
+          "window_sensors": "Contact Sensoren die het systeem activeren wanneer een raam of deur voor een periode geopend is.",
+          "window_drop_detection": "Beschouw een raam als open wanneer de temperatuur van een ruimte binnen 10 minuten 0,5 °C daalt terwijl die onder de doeltemperatuur ligt. De ruimte vraagt geen warmte meer tot ze weer 0,2 °C is opgewarmd, of maximaal 30 minuten. Werkt het best met een ruimtesensor die niet bij de radiator hangt."
         },
         "description": "Kerninstellingen voor verwarming (limieten, verwarmingscurve, sensoren).",
         "title": "Algemeen"
@@ -420,6 +422,14 @@
     "room_fault": {
       "title": "{room} meldt een klepprobleem",
       "description": "Het apparaat in {room} van {name} meldt een klepalarm. Controleer de installatie, de kalibratie en een eventuele koppeling met een externe temperatuursensor."
+    },
+    "room_not_warming": {
+      "title": "{room} warmt niet op",
+      "description": "{room} van {name} is twee uur stoken lang meer dan 1 °C onder de doeltemperatuur gebleven zonder op te warmen. Controleer of de radiator warm wordt, of de kraan vastzit of de batterijen leeg zijn, of er lucht in de radiator zit en of de ketel aanslaat."
+    },
+    "room_unwanted_heat": {
+      "title": "{room} blijft opwarmen boven de doeltemperatuur",
+      "description": "{room} van {name} is meer dan 1 °C warmer dan de doeltemperatuur en warmt nog steeds op terwijl de ketel voor andere ruimtes stookt. De radiatorkraan zit mogelijk vast in open stand of sluit niet volledig. Een andere warmtebron in de ruimte heeft hetzelfde effect."
     },
     "control_loop_stalled": {
       "title": "Verwarmingsregeling reageert niet meer",

@@ -291,6 +291,7 @@
           "maximum_setpoint": "Punto de Ajuste Máximo",
           "proportional": "Proporcional (kP)",
           "window_sensors": "Sensores de Contacto",
+          "window_drop_detection": "Detectar ventanas abiertas por caídas de temperatura",
           "heating_mode": "Modo de calefacción"
         },
         "data_description": {
@@ -299,7 +300,8 @@
           "integral": "El término integral (kI) en el controlador PID, responsable de reducir el error en estado estacionario.",
           "maximum_setpoint": "La temperatura óptima para una operación eficiente de la caldera.",
           "proportional": "El término proporcional (kP) en el controlador PID, responsable de la respuesta inmediata a errores.",
-          "window_sensors": "Sensores de Contacto que activan el sistema cuando una ventana o puerta está abierta durante un período."
+          "window_sensors": "Sensores de Contacto que activan el sistema cuando una ventana o puerta está abierta durante un período.",
+          "window_drop_detection": "Considera que hay una ventana abierta cuando la temperatura de una habitación baja 0,5 °C en 10 minutos mientras está por debajo de su objetivo. La habitación deja de pedir calor hasta que vuelve a subir 0,2 °C, o durante 30 minutos como máximo. Funciona mejor con un sensor de ambiente alejado del radiador."
         },
         "description": "Ajustes clave de control térmico (límites, curva de calefacción, sensores).",
         "title": "General"
@@ -420,6 +422,14 @@
     "room_fault": {
       "title": "{room} informa de un problema de válvula",
       "description": "El dispositivo de {room} de {name} informa de una alarma de válvula. Compruebe su instalación, su calibración y el enlace con cualquier sensor de temperatura externo."
+    },
+    "room_not_warming": {
+      "title": "{room} no se calienta",
+      "description": "{room} de {name} ha permanecido más de 1 °C por debajo de su objetivo durante dos horas de calefacción sin calentarse. Comprueba si el radiador se calienta, si su válvula está atascada o sus pilas agotadas, si hay aire en el radiador y si la caldera enciende."
+    },
+    "room_unwanted_heat": {
+      "title": "{room} sigue calentándose por encima de su objetivo",
+      "description": "{room} de {name} está más de 1 °C por encima de su objetivo y sigue calentándose mientras la caldera calienta otras habitaciones. Puede que la válvula del radiador esté atascada en posición abierta o no cierre del todo. Otra fuente de calor en la habitación tiene el mismo efecto."
     },
     "control_loop_stalled": {
       "title": "El control de calefacción no responde",

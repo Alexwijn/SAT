@@ -291,6 +291,7 @@
           "maximum_setpoint": "Setpoint Massimo",
           "proportional": "Proporzionale (kP)",
           "window_sensors": "Sensori Contatto",
+          "window_drop_detection": "Rileva le finestre aperte dai cali di temperatura",
           "heating_mode": "Modalità riscaldamento"
         },
         "data_description": {
@@ -299,7 +300,8 @@
           "integral": "Il termine integrale (kI) nel controllore PID, responsabile della riduzione dell'errore in stato stazionario.",
           "maximum_setpoint": "La temperatura ottimale per un funzionamento efficiente della caldaia.",
           "proportional": "Il termine proporzionale (kP) nel controllore PID, responsabile della risposta immediata agli errori.",
-          "window_sensors": "Sensori di Contatto che attivano il sistema quando una finestra o una porta è aperta per un periodo di tempo."
+          "window_sensors": "Sensori di Contatto che attivano il sistema quando una finestra o una porta è aperta per un periodo di tempo.",
+          "window_drop_detection": "Considera aperta una finestra quando la temperatura di una stanza scende di 0,5 °C in 10 minuti mentre è sotto il suo obiettivo. La stanza smette di chiedere calore finché non risale di 0,2 °C, o per 30 minuti al massimo. Funziona meglio con un sensore ambiente lontano dal radiatore."
         },
         "description": "Impostazioni principali di controllo del riscaldamento (limiti, curva, sensori).",
         "title": "Generale"
@@ -420,6 +422,14 @@
     "room_fault": {
       "title": "{room} segnala un problema alla valvola",
       "description": "Il dispositivo in {room} di {name} segnala un allarme valvola. Controllare l'installazione, la calibrazione e il collegamento a un eventuale sensore di temperatura esterno."
+    },
+    "room_not_warming": {
+      "title": "{room} non si scalda",
+      "description": "{room} di {name} è rimasta più di 1 °C sotto il suo obiettivo per due ore di riscaldamento senza scaldarsi. Controlla se il radiatore si scalda, se la valvola è bloccata o le batterie sono scariche, se c'è aria nel radiatore e se la caldaia si accende."
+    },
+    "room_unwanted_heat": {
+      "title": "{room} continua a scaldarsi oltre il suo obiettivo",
+      "description": "{room} di {name} supera il suo obiettivo di più di 1 °C e continua a scaldarsi mentre la caldaia riscalda altre stanze. La valvola del radiatore potrebbe essere bloccata in posizione aperta o non chiudersi del tutto. Un'altra fonte di calore nella stanza ha lo stesso effetto."
     },
     "control_loop_stalled": {
       "title": "La regolazione del riscaldamento non risponde",

@@ -119,6 +119,12 @@ class HeatingBlock(StrEnum):
     VALVES_CLOSED = "valves_closed"
 
 
+class HeatingFailure(StrEnum):
+    """How the heating of a room fails."""
+    NOT_WARMING = "room_not_warming"
+    UNWANTED_HEAT = "room_unwanted_heat"
+
+
 class FailSafePhase(StrEnum):
     """What SAT does with the boiler while a signal is missing."""
     CONTROLLING = "controlling"

@@ -37,6 +37,7 @@ from .entry_data import SatConfig, get_entry_data
 from .heating_control import SatHeatingControl
 from .helpers import float_value
 from .presets import PRESET_TEMPERATURE_KEYS, RoomPresets, preset_temperatures
+from .room_balance import MAIN_ROOM_ID
 from .summer_simmer import SummerSimmer
 from .types import PWMStatus
 
@@ -180,6 +181,7 @@ class SatClimate(SatEntity, ClimateEntity, RestoreEntity):
         if device_id != self._coordinator.id:
             return
 
+        self._contact_sensors.detect(self._demand_control.window_drop.is_open(MAIN_ROOM_ID))
         self.async_write_ha_state()
 
     @property
@@ -430,7 +432,7 @@ class SatClimate(SatEntity, ClimateEntity, RestoreEntity):
 
         self._event_listeners_registered = True
 
-        if len(self._config.window_sensors) > 0 or self._pre_activity_preset is not None:
+        if len(self._config.window_sensors) > 0 or self._config.window_drop_detection or self._pre_activity_preset is not None:
             self.async_on_remove(self._contact_sensors.track(self.hass, self._async_contacts_changed))
 
     async def _async_contacts_changed(self, is_open: bool) -> None:

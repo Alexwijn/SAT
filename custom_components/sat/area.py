@@ -88,6 +88,7 @@ class Area:
         # Create controllers.
         self.heating_curve: HeatingCurve = HeatingCurve.from_config(config)
         self.pid: PID = PID.from_config(self.heating_curve, config)
+        self.window_open: bool = False
         self.residual_heat_offset: float = 0.0
         self._temperature_history: TemperatureHistory = TemperatureHistory()
         self._target_temperature: Optional[float] = None
@@ -281,7 +282,7 @@ class Area:
     @property
     def requires_heat(self) -> bool:
         """Determine if this area should influence heating arbitration."""
-        if self.climate_state is None or self.is_blocked:
+        if self.climate_state is None or self.is_blocked or self.window_open:
             return False
 
         valve_position = self.valve_position

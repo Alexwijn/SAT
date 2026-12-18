@@ -745,6 +745,8 @@ class SatOptionsFlowHandler(config_entries.OptionsFlow):
             )
         )
 
+        schema[vol.Required(CONF_WINDOW_DROP_DETECTION, default=options[CONF_WINDOW_DROP_DETECTION])] = bool
+
         return self.async_show_form(step_id="general", data_schema=vol.Schema(schema))
 
     async def async_step_presets(self, _user_input: Optional[dict[str, Any]] = None):

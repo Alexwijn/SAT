@@ -291,6 +291,7 @@
           "maximum_setpoint": "Maximálna požadovaná hodnota",
           "proportional": "Proporcionálna (kP)",
           "window_sensors": "Kontaktné senzory",
+          "window_drop_detection": "Rozpoznávať otvorené okná podľa poklesu teploty",
           "heating_mode": "Režim vykurovania"
         },
         "data_description": {
@@ -299,7 +300,8 @@
           "integral": "Integrálny člen (kI) v regulátore PID, zodpovedný za zníženie chyby v ustálenom stave.",
           "maximum_setpoint": "Optimálna teplota pre efektívnu prevádzku kotla.",
           "proportional": "Proporcionálny člen (kP) v PID regulátore, zodpovedný za okamžitú reakciu na chyby.",
-          "window_sensors": "Kontaktné senzory, ktoré spúšťajú reakciu systému, keď je okno alebo dvere otvorené po určitú dobu."
+          "window_sensors": "Kontaktné senzory, ktoré spúšťajú reakciu systému, keď je okno alebo dvere otvorené po určitú dobu.",
+          "window_drop_detection": "Okno sa považuje za otvorené, keď teplota miestnosti klesne o 0,5 °C do 10 minút, kým je pod svojou cieľovou teplotou. Miestnosť prestane žiadať teplo, kým sa opäť neohreje o 0,2 °C, najviac však na 30 minút. Najlepšie funguje s izbovým snímačom mimo radiátora."
         },
         "description": "Základné nastavenia riadenia kúrenia (limity, krivka, senzory).",
         "title": "Všeobecné"
@@ -420,6 +422,14 @@
     "room_fault": {
       "title": "{room} hlási problém s ventilom",
       "description": "Zariadenie v {room} v {name} hlási alarm ventilu. Skontrolujte jeho inštaláciu, kalibráciu a prepojenie s prípadným externým snímačom teploty."
+    },
+    "room_not_warming": {
+      "title": "{room} sa neohrieva",
+      "description": "{room} v {name} zostala počas dvoch hodín kúrenia viac ako 1 °C pod cieľovou teplotou bez toho, aby sa ohriala. Skontrolujte, či sa radiátor zohrieva, či nie je ventil zaseknutý alebo batérie vybité, či nie je v radiátore vzduch a či kotol zapaľuje."
+    },
+    "room_unwanted_heat": {
+      "title": "{room} sa ďalej ohrieva nad cieľovú teplotu",
+      "description": "{room} v {name} je viac ako 1 °C nad cieľovou teplotou a ďalej sa ohrieva, kým kotol kúri pre iné miestnosti. Ventil radiátora môže byť zaseknutý v otvorenej polohe alebo sa úplne nezatvára. Iný zdroj tepla v miestnosti má rovnaký účinok."
     },
     "control_loop_stalled": {
       "title": "Riadenie kúrenia prestalo reagovať",

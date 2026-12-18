@@ -64,6 +64,7 @@ CONF_ROOMS = "secondary_climates"
 CONF_MQTT_TOPIC = "mqtt_topic"
 CONF_RADIATORS = "main_climates"
 CONF_WINDOW_SENSORS = "window_sensors"
+CONF_WINDOW_DROP_DETECTION = "window_drop_detection"
 CONF_PUSH_SETPOINT_TO_THERMOSTAT = "push_setpoint_to_thermostat"
 CONF_WINDOW_MINIMUM_OPEN_TIME = "window_minimum_open_time"
 CONF_WINDOW_MINIMUM_CLOSED_TIME = "window_minimum_closed_time"
@@ -159,6 +160,7 @@ OPTIONS_DEFAULTS = {
     # General behavior flags and sensors.
     CONF_SIMULATION: False,
     CONF_WINDOW_SENSORS: [],
+    CONF_WINDOW_DROP_DETECTION: False,
     CONF_THERMAL_COMFORT: False,
     CONF_RESIDUAL_HEAT_COMPENSATION: False,
     CONF_SOLAR_GAIN_COMPENSATION: False,

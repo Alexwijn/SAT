@@ -230,6 +230,10 @@ class SatConfig:
         return self.options.get(CONF_WINDOW_SENSORS) or []
 
     @property
+    def window_drop_detection(self) -> bool:
+        return bool(self.options.get(CONF_WINDOW_DROP_DETECTION))
+
+    @property
     def flame_off_setpoint_offset_celsius(self) -> float:
         return float_value(self.options.get(CONF_FLAME_OFF_SETPOINT_OFFSET_CELSIUS))
 

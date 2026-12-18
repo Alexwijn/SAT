@@ -38,7 +38,8 @@ OpenTherm ( MQTT / Serial / ESPHome / EMS-ESP / OTThing ):
 - Pulse Width Modulation for low heat demand, limited to a maximum number of duty cycles per hour
 - Overshoot protection to prevent the boiler from overshooting the setpoint ( Low-Load Control )
 - Climate valve offset to decide when a climate valve counts as open
-- Open Window detection
+- Open Window detection, with contact sensors or from a sudden drop in room temperature
+- Heating failure detection: a repair issue for a room that does not warm up, and for one that keeps warming while it needs no heat
 - Frost protection that keeps heating when a room gets too cold, even while turned off
 - Domestic hot water control through a water heater entity (setpoint and on/off)
 - Boiler fault reporting with Home Assistant repair issues
@@ -59,7 +60,8 @@ PID ON/OFF thermostat:
 - Automatic gains for PID control
 - Pulse Width Modulation, limited to a maximum number of duty cycles per hour
 - Climate valve offset to decide when a climate valve counts as open
-- Open Window detection
+- Open Window detection, with contact sensors or from a sudden drop in room temperature
+- Heating failure detection: a repair issue for a room that does not warm up, and for one that keeps warming while it needs no heat
 - Frost protection that keeps heating when a room gets too cold, even while turned off
 - Solar gain compensation to adjust heating based on passive solar heating
 
@@ -365,6 +367,7 @@ Underfloor:
 *Proportional (kP) / Integral (kI) / Derivative (kD)*: When automatic gains are disabled, you can manually set the PID gains in this tab.
 
 *Contact Sensors*: You can add contact sensors (window/door/garage door) to avoid wasting energy when a door/window is open. When the door/window is closed again, SAT restores heating.
+*Detect open windows from temperature drops*: For rooms without a contact sensor. When the temperature of a room falls 0.5 °C within 10 minutes while the room is below its target, that counts as an open window: the main room pauses heating exactly as a contact sensor would, and any other room stops asking the boiler for heat. It ends once the room has warmed 0.2 °C again, or after 30 minutes at most. Each room gets an *Open Window* binary sensor so you can see when it happened. It needs a room sensor that reports small changes, and works best when that sensor is not on the radiator. Off by default.
 
 ## Presets tab:
 Predefined temperature settings for different scenarios or activities: Home, Comfort, Sleep, Away, and Activity. These are the house-wide values: the main thermostat follows them directly, and the rooms follow them relative to their own home temperature.
@@ -490,6 +493,13 @@ One sensor per room, plus one for the main climate, showing how fast the room wo
 One sensor per room, plus one for the main climate, showing how much the room keeps warming after a warm-up lets go, in °C. Radiators and floors are still hot when the room is nearly at its target, and that heat is what carries a room past it. SAT follows every warm-up that starts at least 1 °C below the target, and measures how far the temperature still climbs once the room is within 0.1 °C of where SAT was aiming. The `minutes` attribute shows how long that climb takes and `episodes` how many warm-ups are behind the number. It needs 3 warm-ups, and skips one with an open window, solar gain, or a target that changes on the way.
 
 On its own this is a measurement. With *Residual heat compensation* switched on under *Advanced*, SAT uses it: during a warm-up it aims below the target by the `offset` attribute, which is the learned rise minus 0.1 °C and never more than 0.5 °C, and lets the residual heat carry the room the rest of the way. It never asks for less heat than holding the target takes, and goes back to the real target when the room stops warming or makes no progress for 45 minutes. The `compensating` attribute is on while a room is being held back this way.
+
+## Heating Failure
+
+A repair issue is raised when the heating of a room visibly fails, and withdrawn when the room behaves again:
+
+- A room *does not warm up*: it stays more than 1 °C below its target through two hours of heating without gaining 0.2 °C. A stuck or unpowered valve, air in the radiator, or a boiler that does not fire all look like this. A room with an open window or a valve alarm is left out.
+- A room *keeps warming above its target*: it is more than 1 °C too warm and still gains 0.3 °C through an hour of heating for other rooms. This points to a valve that is stuck open. It is only checked after sunset and never for the main room, because the sun and radiators without a valve cause the same.
 
 ## Boiler Trends
 

@@ -291,6 +291,7 @@
           "maximum_setpoint": "Point de consigne maximal",
           "proportional": "Proportionnel (kP)",
           "window_sensors": "Capteurs de Contact",
+          "window_drop_detection": "Détecter les fenêtres ouvertes par les chutes de température",
           "heating_mode": "Mode chauffage"
         },
         "data_description": {
@@ -299,7 +300,8 @@
           "integral": "Le terme intégral (kI) dans le régulateur PID, responsable de la réduction de l'erreur en régime permanent.",
           "maximum_setpoint": "La température optimale pour un fonctionnement efficace de la chaudière.",
           "proportional": "Le terme proportionnel (kP) dans le régulateur PID, responsable de la réponse immédiate aux erreurs.",
-          "window_sensors": "Capteurs de Contact qui déclenchent le système lorsqu'une fenêtre ou une porte est ouverte pendant une période."
+          "window_sensors": "Capteurs de Contact qui déclenchent le système lorsqu'une fenêtre ou une porte est ouverte pendant une période.",
+          "window_drop_detection": "Considère qu'une fenêtre est ouverte lorsque la température d'une pièce baisse de 0,5 °C en 10 minutes alors qu'elle est sous sa consigne. La pièce ne demande plus de chaleur jusqu'à ce qu'elle se réchauffe de 0,2 °C, ou pendant 30 minutes au maximum. Fonctionne mieux avec une sonde d'ambiance éloignée du radiateur."
         },
         "description": "Réglages principaux du contrôle chauffage (limites, courbe, capteurs).",
         "title": "Général"
@@ -420,6 +422,14 @@
     "room_fault": {
       "title": "{room} signale un problème de vanne",
       "description": "L'appareil de {room} de {name} signale une alarme de vanne. Vérifiez son installation, son étalonnage et le lien avec un éventuel capteur de température externe."
+    },
+    "room_not_warming": {
+      "title": "{room} ne se réchauffe pas",
+      "description": "{room} de {name} est restée à plus de 1 °C sous sa consigne pendant deux heures de chauffe sans se réchauffer. Vérifiez que le radiateur chauffe, que sa vanne n'est pas bloquée ou ses piles vides, qu'il n'y a pas d'air dans le radiateur et que la chaudière s'allume."
+    },
+    "room_unwanted_heat": {
+      "title": "{room} continue de chauffer au-dessus de sa consigne",
+      "description": "{room} de {name} dépasse sa consigne de plus de 1 °C et continue de se réchauffer pendant que la chaudière chauffe pour d'autres pièces. La vanne du radiateur est peut-être bloquée en position ouverte ou ne se ferme pas complètement. Une autre source de chaleur dans la pièce a le même effet."
     },
     "control_loop_stalled": {
       "title": "La régulation du chauffage ne répond plus",

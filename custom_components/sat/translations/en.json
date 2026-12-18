@@ -291,6 +291,7 @@
           "maximum_setpoint": "Maximum Setpoint",
           "proportional": "Proportional (kP)",
           "window_sensors": "Contact Sensors",
+          "window_drop_detection": "Detect open windows from temperature drops",
           "heating_mode": "Heating Mode"
         },
         "data_description": {
@@ -299,7 +300,8 @@
           "integral": "The integral term (kI) in the PID controller, responsible for reducing steady-state error.",
           "maximum_setpoint": "The optimal temperature for efficient boiler operation.",
           "proportional": "The proportional term (kP) in the PID controller, responsible for the immediate response to errors.",
-          "window_sensors": "Contact Sensors that trigger the system to react when a window or door is open for a period of time."
+          "window_sensors": "Contact Sensors that trigger the system to react when a window or door is open for a period of time.",
+          "window_drop_detection": "Treat a room as having an open window when its temperature falls 0.5 °C within 10 minutes while it is below its target. The room stops asking for heat until it warms 0.2 °C again, or for at most 30 minutes. Works best with a room sensor away from the radiator."
         },
         "description": "Core heating control settings (limits, heating curve, sensors).",
         "title": "General"
@@ -420,6 +422,14 @@
     "room_fault": {
       "title": "{room} reports a valve problem",
       "description": "The device in {room} on {name} reports a valve alarm. Check its installation, calibration and any external temperature sensor link."
+    },
+    "room_not_warming": {
+      "title": "{room} does not warm up",
+      "description": "{room} on {name} has stayed more than 1 °C below its target through two hours of heating without warming up. Check whether the radiator gets hot, whether its valve is stuck or its batteries are empty, whether there is air in the radiator, and whether the boiler fires."
+    },
+    "room_unwanted_heat": {
+      "title": "{room} keeps warming above its target",
+      "description": "{room} on {name} is more than 1 °C above its target and still warming while the boiler heats for other rooms. Its radiator valve may be stuck open or not closing fully. Another heat source in the room has the same effect."
     },
     "control_loop_stalled": {
       "title": "Heating control stopped responding",

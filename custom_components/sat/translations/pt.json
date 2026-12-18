@@ -291,6 +291,7 @@
           "maximum_setpoint": "Setpoint Máximo",
           "proportional": "Proporcional (kP)",
           "window_sensors": "Sensores de Contato",
+          "window_drop_detection": "Detetar janelas abertas pelas quedas de temperatura",
           "heating_mode": "Modo de Aquecimento"
         },
         "data_description": {
@@ -299,7 +300,8 @@
           "integral": "O termo integral (kI) no controlador PID, responsável por reduzir o erro em regime permanente.",
           "maximum_setpoint": "A temperatura ótima para operação eficiente da caldeira.",
           "proportional": "O termo proporcional (kP) no controlador PID, responsável pela resposta imediata a erros.",
-          "window_sensors": "Sensores de Contato que ativam o sistema para reagir quando uma janela ou porta está aberta por um período de tempo."
+          "window_sensors": "Sensores de Contato que ativam o sistema para reagir quando uma janela ou porta está aberta por um período de tempo.",
+          "window_drop_detection": "Considera que há uma janela aberta quando a temperatura de uma divisão desce 0,5 °C em 10 minutos enquanto está abaixo do seu objetivo. A divisão deixa de pedir calor até voltar a subir 0,2 °C, ou durante 30 minutos no máximo. Funciona melhor com um sensor de ambiente afastado do radiador."
         },
         "description": "Configurações principais de controle de aquecimento (limites, curva, sensores).",
         "title": "Geral"
@@ -420,6 +422,14 @@
     "room_fault": {
       "title": "{room} comunica um problema de válvula",
       "description": "O dispositivo em {room} de {name} comunica um alarme de válvula. Verifique a instalação, a calibração e a ligação a qualquer sensor de temperatura externo."
+    },
+    "room_not_warming": {
+      "title": "{room} não aquece",
+      "description": "{room} de {name} ficou mais de 1 °C abaixo do seu objetivo durante duas horas de aquecimento sem aquecer. Verifique se o radiador aquece, se a válvula está presa ou as pilhas gastas, se há ar no radiador e se a caldeira acende."
+    },
+    "room_unwanted_heat": {
+      "title": "{room} continua a aquecer acima do seu objetivo",
+      "description": "{room} de {name} está mais de 1 °C acima do seu objetivo e continua a aquecer enquanto a caldeira aquece outras divisões. A válvula do radiador pode estar presa na posição aberta ou não fechar totalmente. Outra fonte de calor na divisão tem o mesmo efeito."
     },
     "control_loop_stalled": {
       "title": "O controlo do aquecimento deixou de responder",
