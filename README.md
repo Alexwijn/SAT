@@ -30,7 +30,7 @@ A boiler or heat pump that none of these devices reach can still be controlled t
 OpenTherm ( MQTT / Serial / ESPHome / EMS-ESP / OTThing ):
 - Multi-room temperature control with support for temperature synchronization for main climates
 - Adjustable heating curve coefficients to fine-tune your heating system
-- Heating curve recommendation with a suggested coefficient, learned from a week of steady heating after sunset, only while the room the boiler heats for holds its target, and weighed per day so one stormy day cannot skew it. Each day also shows its median wind speed, so you can see how wind changes the heat your house needs. Over months of mixed weather it learns a calm-weather coefficient and how much more heat every 10 km/h of wind costs
+- Heating curve recommendation with a suggested coefficient, learned from a week of steady heating after sunset, only while the room the boiler heats for holds its target, and weighed per day so one stormy day cannot skew it. Each day also shows its median wind speed, so you can see how wind changes the heat your house needs. Over months of mixed weather it learns a calm-weather coefficient and how much more heat every 10 km/h of wind costs, and from at least six days with wind it shows a typical coefficient: what your house needs at its usual wind, over up to 120 days, and the steadiest figure to set the curve to
 - Rooms-only mode for homes without a main room, where the rooms alone decide when the boiler runs
 - Target temperature step for adjusting the temperature in smaller increments
 - Presets for different modes such as Away, Sleep, Home, Comfort and Activity, with their own temperatures per room
@@ -330,6 +330,8 @@ For underfloor installations, the recommended max water setpoint is 50 °C. To p
 
 *Heating Curve Coefficient*:
 The heating curve coefficient is a configurable parameter in SAT that allows you to adjust the relationship between the outdoor temperature and the heating system output. This is useful for optimizing the heating system's performance in different weather conditions, as it allows you to adjust how much heat the system delivers as the outdoor temperature changes. By tweaking this parameter, you can achieve a more efficient and comfortable heating system.
+
+When you change the coefficient, SAT takes the flow temperature the curve now adds or drops out of the correction the PID had built up, so the boiler setpoint carries on where it was instead of jumping. The heating curve recommendation keeps its week of samples across the change and resumes after three hours.
 
 Heating curve reference graphs:
 

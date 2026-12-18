@@ -650,3 +650,31 @@ async def test_frost_protection_is_not_blocked_by_being_off(demand_control):
     demand_control._frost_protection_active = True
 
     assert demand_control.heating_blocked_by is None
+
+
+async def test_integral_and_curve_advice_follow_a_changed_coefficient(hass, climate, demand_control, entry, domains, data, options, config):
+    now = dt_util.utcnow()
+    shape = HeatingCurve.calculate(20.0, 0.0)
+    state = TemperatureState(entity_id=climate.entity_id, current=19.0, setpoint=20.0, last_reported=now, last_updated=now, last_changed=now)
+
+    for index in range(3):
+        demand_control.curve_advisor.record(HeatingCurveAdviceSample(shape=shape, timestamp=timestamp() - 3600.0 + index * 60.0, correction=6.0))
+
+    demand_control.pid._integral = 6.0
+    await demand_control.pid._async_save_state()
+    await demand_control.curve_advisor._store.async_save(demand_control.curve_advisor._data_to_save())
+
+    hass.config_entries.async_update_entry(entry, options={**entry.options, CONF_HEATING_CURVE_COEFFICIENT: 2.8})
+    await hass.async_block_till_done()
+
+    reloaded = hass.data[DOMAIN][entry.entry_id].demand_control
+    assert reloaded is not demand_control
+    assert reloaded.pid.integral == 6.0
+
+    reloaded.heating_curve.update(20.0, 0.0)
+    reloaded.pid.update(state)
+    await hass.async_block_till_done()
+
+    assert reloaded.pid.integral == 2.0
+    assert reloaded.curve_advisor.advice.sample_count == 3
+    assert reloaded.curve_advisor.advice.median_raw_correction == 2.0

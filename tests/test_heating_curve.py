@@ -2,12 +2,15 @@
 
 import asyncio
 
+import pytest
+
 from custom_components.sat.heating_curve import (
     FLOW_ERROR_WINDOW_SECONDS,
     HeatingCurve,
     HeatingCurveAdviceSample,
     HeatingCurveAdvisor,
     NightClass,
+    NightClassBias,
     RECOMMENDATION_COEFFICIENT_SETTLE_SECONDS,
     RECOMMENDATION_MINIMUM_DAILY_SAMPLES,
     RECOMMENDATION_MINIMUM_DAYS,
@@ -324,16 +327,42 @@ async def test_advisor_saves_periodically_while_recording(hass):
     assert restored.advice.sample_count >= 1
 
 
-async def test_advisor_discards_samples_for_other_coefficient(hass):
+async def test_advisor_carries_its_samples_over_to_another_coefficient(hass):
     advisor = HeatingCurveAdvisor(coefficient=1.8)
     await advisor.async_added_to_hass(hass, "entry2")
     _fill(advisor, 5.0)
     await advisor._store.async_save(advisor._data_to_save())
 
-    restored = HeatingCurveAdvisor(coefficient=2.4)
-    await restored.async_added_to_hass(hass, "entry2")
+    changed = HeatingCurveAdvisor(coefficient=2.4)
+    await changed.async_added_to_hass(hass, "entry2")
 
-    assert restored.advice.sample_count == 0
+    assert changed.advice.sample_count == advisor.advice.sample_count
+    assert changed.advice.daily_coefficients == advisor.advice.daily_coefficients
+    assert changed.advice.estimated_coefficient == advisor.advice.estimated_coefficient == 3.0
+    assert changed.advice.median_raw_correction == round(5.0 - (0.6 / 4) * SHAPE, 1)
+
+
+async def test_samples_are_carried_over_once(hass):
+    advisor = HeatingCurveAdvisor(coefficient=1.8)
+    await advisor.async_added_to_hass(hass, "entry10")
+    _fill(advisor, 5.0)
+    await advisor._store.async_save(advisor._data_to_save())
+
+    changed = HeatingCurveAdvisor(coefficient=2.4)
+    await changed.async_added_to_hass(hass, "entry10")
+    await changed._store.async_save(changed._data_to_save())
+
+    restarted = HeatingCurveAdvisor(coefficient=2.4)
+    await restarted.async_added_to_hass(hass, "entry10")
+
+    assert restarted.advice.estimated_coefficient == 3.0
+    assert restarted.advice.median_raw_correction == changed.advice.median_raw_correction
+
+
+def test_rebased_sample_implies_the_same_coefficient():
+    sample = HeatingCurveAdviceSample(shape=SHAPE, timestamp=START, correction=5.0)
+
+    assert 2.4 + sample.rebased(0.6).coefficient_delta == pytest.approx(1.8 + sample.coefficient_delta)
 
 
 async def test_samples_wait_for_the_house_to_settle_after_a_coefficient_change(hass):
@@ -347,10 +376,10 @@ async def test_samples_wait_for_the_house_to_settle_after_a_coefficient_change(h
     now = timestamp()
 
     changed.record(HeatingCurveAdviceSample(shape=SHAPE, timestamp=now + RECOMMENDATION_COEFFICIENT_SETTLE_SECONDS - 60.0, correction=-5.0))
-    assert changed.advice.sample_count == 0
+    assert changed.advice.sample_count == 3
 
     changed.record(HeatingCurveAdviceSample(shape=SHAPE, timestamp=now + RECOMMENDATION_COEFFICIENT_SETTLE_SECONDS + 60.0, correction=-5.0))
-    assert changed.advice.sample_count == 1
+    assert changed.advice.sample_count == 4
 
 
 async def test_implied_coefficient_is_unknown_while_the_house_settles(hass):
@@ -496,8 +525,44 @@ async def test_advisor_persists_and_restores_the_night_class_biases(hass):
     assert restored.advice.median_correction == -0.3
     assert {sample.outside_temperature for sample in restored._samples} == {-2.0}
 
-    changed = HeatingCurveAdvisor(coefficient=2.4)
-    await changed.async_added_to_hass(hass, "entry9")
 
+async def test_night_class_biases_are_carried_over_to_another_coefficient(hass):
+    advisor = HeatingCurveAdvisor(coefficient=1.8)
+    await advisor.async_added_to_hass(hass, "entry11")
+    _night(advisor, 2.3, start=START)
+    _night(advisor, 2.0, start=RECENT)
+    await advisor._store.async_save(advisor._data_to_save())
+
+    changed = HeatingCurveAdvisor(coefficient=2.4)
+    await changed.async_added_to_hass(hass, "entry11")
+
+    assert changed._biases["night_calm_t3"].shape == pytest.approx(SHAPE)
+    assert changed.advice.night_class_biases == {"night_calm_t3": round(2.3 - (0.6 / 4) * SHAPE, 1)}
+    assert changed.advice.median_correction == -0.3
+
+
+async def test_night_class_biases_without_a_shape_are_dropped_on_another_coefficient(hass):
+    advisor = HeatingCurveAdvisor(coefficient=1.8)
+    await advisor.async_added_to_hass(hass, "entry12")
+    _night(advisor, 2.3, start=START)
+    _night(advisor, 2.0, start=RECENT)
+
+    data = advisor._data_to_save()
+    data["biases"] = {key: {"value": bias["value"], "sample_count": bias["sample_count"]} for key, bias in data["biases"].items()}
+    await advisor._store.async_save(data)
+
+    restored = HeatingCurveAdvisor(coefficient=1.8)
+    await restored.async_added_to_hass(hass, "entry12")
+    assert restored.advice.night_class_biases == {"night_calm_t3": 2.3}
+
+    changed = HeatingCurveAdvisor(coefficient=2.4)
+    await changed.async_added_to_hass(hass, "entry12")
     assert changed._biases == {}
-    assert changed.advice.night_class_biases == {}
+    assert changed.advice.sample_count == advisor.advice.sample_count
+
+
+def test_bias_without_a_shape_takes_the_shape_of_its_next_sample():
+    bias = NightClassBias(value=2.0, sample_count=100).absorb(HeatingCurveAdviceSample(shape=SHAPE, timestamp=START, correction=2.0))
+
+    assert bias.shape == SHAPE
+    assert bias.sample_count == 101

@@ -943,6 +943,8 @@ class SatHeatingCurveRecommendationSensor(SatDemandControlEntity, SensorEntity):
             "wind_days": wind_sensitivity.day_count,
             "wind_spread": wind_sensitivity.wind_spread,
             "calm_coefficient": wind_sensitivity.calm_coefficient,
+            "typical_wind_speed": wind_sensitivity.typical_wind_speed,
+            "typical_coefficient": wind_sensitivity.typical_coefficient,
             "wind_sensitivity_percent_per_10_kmh": wind_sensitivity.percent_per_10_kmh,
 
             "recent_mean_error": recent.mean_error,

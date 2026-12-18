@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import logging
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import date, timedelta
 from itertools import combinations
 from statistics import median
@@ -37,12 +37,14 @@ class WindDay:
 
 @dataclass(frozen=True, slots=True)
 class WindSensitivity:
-    """Heating curve coefficient in calm weather and the extra heat needed per km/h of wind."""
+    """Heating curve coefficient in calm weather and at the typical wind, and the extra heat needed per km/h of wind."""
 
     day_count: int = 0
     wind_spread: Optional[float] = None
     sensitivity: Optional[float] = None
     calm_coefficient: Optional[float] = None
+    typical_wind_speed: Optional[float] = None
+    typical_coefficient: Optional[float] = None
 
     @property
     def percent_per_10_kmh(self) -> Optional[float]:
@@ -66,30 +68,42 @@ class WindSensitivityEvaluator:
 
     @staticmethod
     def fit(days: list[WindDay]) -> WindSensitivity:
-        """Return the robust fit over the days, or only the day count until the wind varied enough."""
+        """Return the robust fit over the days, without a calm coefficient and sensitivity until the wind varied enough."""
         spread = WindSensitivityEvaluator.spread(days)
 
-        if len(days) < WIND_SENSITIVITY_MINIMUM_DAYS or spread is None or spread < WIND_SENSITIVITY_MINIMUM_SPREAD:
+        if len(days) < WIND_SENSITIVITY_MINIMUM_DAYS or spread is None:
             return WindSensitivity(day_count=len(days), wind_spread=spread)
 
-        slopes = [
-            (second.coefficient - first.coefficient) / (second.wind_speed - first.wind_speed)
-            for first, second in combinations(days, 2)
-            if abs(second.wind_speed - first.wind_speed) >= WIND_SENSITIVITY_MINIMUM_PAIR_SPREAD
-        ]
+        varied = spread >= WIND_SENSITIVITY_MINIMUM_SPREAD
+        slope = WindSensitivityEvaluator._slope(days) if varied else 0.0
 
-        slope = float(median(slopes))
+        typical_wind_speed = float(median(day.wind_speed for day in days))
         calm_coefficient = float(median(day.coefficient - slope * day.wind_speed for day in days))
 
-        if calm_coefficient <= 0:
-            return WindSensitivity(day_count=len(days), wind_spread=spread)
-
-        return WindSensitivity(
+        typical = WindSensitivity(
             day_count=len(days),
             wind_spread=spread,
+            typical_wind_speed=round(typical_wind_speed, 1),
+            typical_coefficient=round(calm_coefficient + slope * typical_wind_speed, 2),
+        )
+
+        if not varied or calm_coefficient <= 0:
+            return typical
+
+        return replace(
+            typical,
             calm_coefficient=round(calm_coefficient, 2),
             sensitivity=round(clamp(slope / calm_coefficient, 0.0, WIND_SENSITIVITY_MAXIMUM), 4),
         )
+
+    @staticmethod
+    def _slope(days: list[WindDay]) -> float:
+        """Return the median change in coefficient per km/h of wind between the days that differ enough in wind."""
+        return float(median(
+            (second.coefficient - first.coefficient) / (second.wind_speed - first.wind_speed)
+            for first, second in combinations(days, 2)
+            if abs(second.wind_speed - first.wind_speed) >= WIND_SENSITIVITY_MINIMUM_PAIR_SPREAD
+        ))
 
 
 class WindSensitivityMonitor:

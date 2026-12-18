@@ -34,6 +34,7 @@ STORAGE_KEY_SENSOR_STEP = "sensor_step"
 STORAGE_KEY_INTEGRAL = "integral"
 STORAGE_KEY_LAST_ERROR = "last_error"
 STORAGE_KEY_RAW_DERIVATIVE = "raw_derivative"
+STORAGE_KEY_INTEGRAL_COEFFICIENT = "integral_coefficient"
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,6 +53,7 @@ class PID:
 
         self._integral: float = 0.0
         self._last_error: Optional[float] = None
+        self._integral_coefficient: float = config.heating_curve_coefficient
 
         self._raw_derivative: float = 0.0
         self._samples: Deque[TemperatureSample] = deque()
@@ -182,6 +184,7 @@ class PID:
 
         self._integral = to_float(data.get(STORAGE_KEY_INTEGRAL), self._integral)
         self._raw_derivative = clamp_to_range(to_float(data.get(STORAGE_KEY_RAW_DERIVATIVE), self._raw_derivative), DERIVATIVE_RAW_CAP)
+        self._integral_coefficient = to_float(data.get(STORAGE_KEY_INTEGRAL_COEFFICIENT), self._integral_coefficient)
 
         for item in data.get(STORAGE_KEY_SAMPLES, []):
             try:
@@ -211,6 +214,7 @@ class PID:
             _LOGGER.debug("Skipping PID update for %s because heating curve has no value", self._entity_id)
             return
 
+        self._follow_coefficient()
         self._update_derivative(state)
 
         if not freeze_integral:
@@ -229,6 +233,19 @@ class PID:
                 self._hass.create_task(self._async_save_state())
 
             self._hass.loop.call_soon_threadsafe(async_dispatcher_send, self._hass, SIGNAL_PID_UPDATED, self._entity_id)
+
+    def _follow_coefficient(self) -> None:
+        """Take what a changed coefficient moved into the heating curve out of the integral, at most down to zero."""
+        if self._integral_coefficient == self._config.heating_curve_coefficient or (shape := self._heating_curve.shape) is None:
+            return
+
+        absorbed = ((self._config.heating_curve_coefficient - self._integral_coefficient) / 4) * shape
+
+        if self._integral * absorbed > 0:
+            self._integral -= clamp_to_range(absorbed, abs(self._integral))
+
+        _LOGGER.debug("PID integral follows coefficient: entity=%s absorbed=%.3f value=%.6f", self._entity_id, absorbed, self._integral)
+        self._integral_coefficient = self._config.heating_curve_coefficient
 
     def _update_integral(self, state: TemperatureState) -> None:
         """Accumulate the integral inside the deadband and hold it outside, so a short excursion keeps the learned bias."""
@@ -298,6 +315,7 @@ class PID:
             STORAGE_KEY_LAST_ERROR: self._last_error,
             STORAGE_KEY_RAW_DERIVATIVE: self._raw_derivative,
             STORAGE_KEY_SENSOR_STEP: self._sensor_step,
+            STORAGE_KEY_INTEGRAL_COEFFICIENT: self._integral_coefficient,
             STORAGE_KEY_SAMPLES: [[sample.timestamp, sample.temperature] for sample in self._samples],
         }
 

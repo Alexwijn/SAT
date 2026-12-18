@@ -11,7 +11,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .entry_data import SatConfig
-from .helpers import clamp, timestamp, weighted_median
+from .helpers import clamp, timestamp, to_float, weighted_median
 from .types import HeatingCurveConfidence, HeatingCurveRecommendation, HeatingSystem, NightWind
 from .wind import WindHistory, WindReading
 from .wind_sensitivity import WindDay
@@ -107,6 +107,10 @@ class HeatingCurveAdviceSample:
         """Return the coefficient change that would absorb this correction into the curve."""
         return 4 * self.correction / self.shape
 
+    def rebased(self, coefficient_change: float) -> "HeatingCurveAdviceSample":
+        """Return the sample as it would have been measured on a curve with the changed coefficient."""
+        return replace(self, correction=self.correction - (coefficient_change / 4) * self.shape)
+
 
 @dataclass(frozen=True, slots=True)
 class NightClass:
@@ -141,21 +145,27 @@ class NightClass:
 
 @dataclass(frozen=True, slots=True)
 class NightClassBias:
-    """Running average flow correction of a night class and its sample count."""
+    """Running average flow correction and curve shape of a night class, and its sample count."""
 
     value: float = 0.0
     sample_count: int = 0
+    shape: Optional[float] = None
 
     @property
     def settled(self) -> bool:
         return self.sample_count >= RECOMMENDATION_MINIMUM_DAILY_SAMPLES
 
-    def absorb(self, correction: float) -> "NightClassBias":
-        """Return the bias with the correction added to its running average."""
+    def absorb(self, sample: HeatingCurveAdviceSample) -> "NightClassBias":
+        """Return the bias with the sample added to its running averages."""
         sample_count = self.sample_count + 1
         weight = max(1 / sample_count, 1 / NIGHT_BIAS_MEMORY_SAMPLES)
+        shape = sample.shape if self.shape is None else self.shape + weight * (sample.shape - self.shape)
 
-        return NightClassBias(value=self.value + weight * (correction - self.value), sample_count=sample_count)
+        return NightClassBias(value=self.value + weight * (sample.correction - self.value), sample_count=sample_count, shape=shape)
+
+    def rebased(self, coefficient_change: float) -> "NightClassBias":
+        """Return the bias as it would have been measured on a curve with the changed coefficient."""
+        return replace(self, value=self.value - (coefficient_change / 4) * self.shape)
 
 
 @dataclass(frozen=True, slots=True)
@@ -222,20 +232,25 @@ class HeatingCurveAdvisor:
         if not (data := await self._store.async_load()):
             return
 
-        if data.get("coefficient") != self._coefficient:
-            self._coefficient_changed_at = timestamp()
-            self._store.async_delay_save(self._data_to_save)
-            return
-
         self._biased_until = data.get("biased_until")
         self._coefficient_changed_at = data.get("coefficient_changed_at")
         self._samples = deque(self._sample_from_data(sample) for sample in data.get("samples", []))
-        self._biases = {key: NightClassBias(value=bias["value"], sample_count=bias["sample_count"]) for key, bias in data.get("biases", {}).items()}
+        self._biases = {key: NightClassBias(value=bias["value"], sample_count=bias["sample_count"], shape=bias.get("shape")) for key, bias in data.get("biases", {}).items()}
+
+        if (coefficient_change := self._coefficient - to_float(data.get("coefficient"), self._coefficient)) != 0:
+            self._rebase(coefficient_change)
+            self._coefficient_changed_at = timestamp()
+            self._store.async_delay_save(self._data_to_save)
 
         self._prune(timestamp())
         self._advice = None
 
         _LOGGER.debug("Restored %d heating curve advisor samples.", len(self._samples))
+
+    def _rebase(self, coefficient_change: float) -> None:
+        """Carry the samples and biases over to the changed coefficient, dropping the biases without a known shape."""
+        self._samples = deque(sample.rebased(coefficient_change) for sample in self._samples)
+        self._biases = {key: bias.rebased(coefficient_change) for key, bias in self._biases.items() if bias.shape is not None}
 
     def record(self, sample: HeatingCurveAdviceSample) -> None:
         """Record the correction the PID currently applies on top of the curve."""
@@ -298,7 +313,7 @@ class HeatingCurveAdvisor:
                 continue
 
             if (night_class := NightClass.of(sample)) is not None:
-                self._biases[night_class.key] = self._biases.get(night_class.key, NightClassBias()).absorb(sample.correction)
+                self._biases[night_class.key] = self._biases.get(night_class.key, NightClassBias()).absorb(sample)
 
             self._biased_until = sample.timestamp
 
@@ -323,7 +338,7 @@ class HeatingCurveAdvisor:
             "biased_until": self._biased_until,
             "coefficient_changed_at": self._coefficient_changed_at,
             "samples": [self._sample_to_data(sample) for sample in list(self._samples)],
-            "biases": {key: {"value": bias.value, "sample_count": bias.sample_count} for key, bias in dict(self._biases).items()},
+            "biases": {key: {"value": bias.value, "shape": bias.shape, "sample_count": bias.sample_count} for key, bias in dict(self._biases).items()},
         }
 
     @staticmethod
