@@ -437,6 +437,10 @@
       "title": "{room} wird über die Zieltemperatur hinaus wärmer",
       "description": "{room} von {name} liegt mehr als 1 °C über der Zieltemperatur und wird weiter wärmer, während der Kessel für andere Räume heizt. Das Heizkörperventil klemmt möglicherweise in offener Stellung oder schließt nicht vollständig. Eine andere Wärmequelle im Raum hat dieselbe Wirkung."
     },
+    "valve_not_calibrated": {
+      "title": "Das Ventil von {room} ist nicht kalibriert",
+      "description": "Das Heizkörperventil von {room} von {name} meldet, dass es nicht kalibriert ist, und öffnet oder schließt deshalb möglicherweise nicht vollständig. Starte die Kalibrierung am Ventil oder über seine Geräteseite. Die Meldung verschwindet von selbst, sobald das Ventil meldet, dass es kalibriert ist."
+    },
     "control_loop_stalled": {
       "title": "Heizungsregelung reagiert nicht mehr",
       "description": "SAT hat für {name} seit 15 Minuten keinen Regelzyklus abgeschlossen, daher folgt der Kessel dem Bedarf möglicherweise nicht. Prüfen Sie die Verbindung zum Kessel und das Protokoll und laden Sie die Integration dann neu. Die Meldung verschwindet, sobald die Regelung wieder läuft."

@@ -437,6 +437,10 @@
       "title": "{room} continue de chauffer au-dessus de sa consigne",
       "description": "{room} de {name} dépasse sa consigne de plus de 1 °C et continue de se réchauffer pendant que la chaudière chauffe pour d'autres pièces. La vanne du radiateur est peut-être bloquée en position ouverte ou ne se ferme pas complètement. Une autre source de chaleur dans la pièce a le même effet."
     },
+    "valve_not_calibrated": {
+      "title": "La vanne de {room} n'est pas étalonnée",
+      "description": "La vanne de radiateur de {room} de {name} signale qu'elle n'est pas étalonnée ; elle peut donc ne pas s'ouvrir ou se fermer complètement. Lancez l'étalonnage sur la vanne ou depuis la page de l'appareil. Ce message disparaît de lui-même dès que la vanne signale qu'elle est étalonnée."
+    },
     "control_loop_stalled": {
       "title": "La régulation du chauffage ne répond plus",
       "description": "SAT n'a terminé aucun cycle de régulation pour {name} depuis 15 minutes, la chaudière peut donc ne pas suivre la demande. Vérifiez la connexion à la chaudière et le journal, puis rechargez l'intégration. Ce message disparaît dès que la régulation reprend."

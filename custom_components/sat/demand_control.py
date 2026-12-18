@@ -114,6 +114,7 @@ class SatDemandControl:
         self._residual_heat = ResidualHeatMonitor(self._config.entry_id, self._config.residual_heat_compensation)
         self._window_drop = WindowDropMonitor(self._config.window_drop_detection)
         self._heating_failure = HeatingFailureMonitor()
+        self._uncalibrated_valves: set[str] = set()
         self._valves = ValveControl(self._hass, self._config)
         self._efficiency = EfficiencyMonitor(self._config.entry_id, ensure_list(self._config.sensors.outside_sensor_entity_id))
         self._warm_up = WarmUpEstimator()
@@ -539,6 +540,9 @@ class SatDemandControl:
             for failure in HeatingFailure:
                 ir.async_delete_issue(self._hass, DOMAIN, self._heating_failure_issue_id(failure, room_id))
 
+        for climate_id in [*self._config.radiators, *self.areas.ids()]:
+            ir.async_delete_issue(self._hass, DOMAIN, self._uncalibrated_valve_issue_id(climate_id))
+
         for area in self.areas.items():
             await area.async_will_remove_from_hass()
 
@@ -759,6 +763,7 @@ class SatDemandControl:
         self._room_balance.observe(boiler, rooms, now)
         self._residual_heat.observe(boiler, rooms, now)
         self._report_heating_failures(self._heating_failure.observe(boiler, rooms, now))
+        self._report_uncalibrated_valves()
 
         for area in self.areas.items():
             area.residual_heat_offset = self._residual_heat.offset(area.id)
@@ -826,6 +831,33 @@ class SatDemandControl:
 
     def _heating_failure_issue_id(self, failure: HeatingFailure, room_id: str) -> str:
         return f"{failure.value}_{self._config.entry_id}_{room_id}"
+
+    def _report_uncalibrated_valves(self) -> None:
+        """Raise the repair issue of every valve that reports it is not calibrated, and withdraw it once it is."""
+        for climate_id in [*self._config.radiators, *self.areas.ids()]:
+            if (uncalibrated := RoomSignals.read(self._hass, climate_id).valve_uncalibrated) is (climate_id in self._uncalibrated_valves):
+                continue
+
+            if not uncalibrated:
+                self._uncalibrated_valves.discard(climate_id)
+                ir.async_delete_issue(self._hass, DOMAIN, self._uncalibrated_valve_issue_id(climate_id))
+                continue
+
+            _LOGGER.warning("Valve of %s is not calibrated.", climate_id)
+            self._uncalibrated_valves.add(climate_id)
+
+            ir.async_create_issue(
+                self._hass,
+                DOMAIN,
+                self._uncalibrated_valve_issue_id(climate_id),
+                is_fixable=False,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key="valve_not_calibrated",
+                translation_placeholders={"name": self._config.name, "room": self._room_name(climate_id)},
+            )
+
+    def _uncalibrated_valve_issue_id(self, climate_id: str) -> str:
+        return f"valve_not_calibrated_{self._config.entry_id}_{climate_id}"
 
     def _room_name(self, room_id: str) -> str:
         if room_id == MAIN_ROOM_ID or (room_state := self._hass.states.get(room_id)) is None:

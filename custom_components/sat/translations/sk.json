@@ -437,6 +437,10 @@
       "title": "{room} sa ďalej ohrieva nad cieľovú teplotu",
       "description": "{room} v {name} je viac ako 1 °C nad cieľovou teplotou a ďalej sa ohrieva, kým kotol kúri pre iné miestnosti. Ventil radiátora môže byť zaseknutý v otvorenej polohe alebo sa úplne nezatvára. Iný zdroj tepla v miestnosti má rovnaký účinok."
     },
+    "valve_not_calibrated": {
+      "title": "Ventil v {room} nie je skalibrovaný",
+      "description": "Radiátorový ventil v {room} v {name} hlási, že nie je skalibrovaný, takže sa nemusí úplne otvoriť alebo zatvoriť. Spustite kalibráciu na ventile alebo zo stránky zariadenia. Hlásenie zmizne samo, keď ventil ohlási, že je skalibrovaný."
+    },
     "control_loop_stalled": {
       "title": "Riadenie kúrenia prestalo reagovať",
       "description": "SAT už 15 minút nedokončil riadiaci cyklus pre {name}, takže kotol nemusí sledovať požiadavku. Skontrolujte pripojenie ku kotlu a záznam a potom znova načítajte integráciu. Upozornenie zmizne po obnovení riadenia."

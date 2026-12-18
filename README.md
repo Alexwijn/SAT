@@ -520,6 +520,7 @@ A repair issue is raised when the heating of a room visibly fails, and withdrawn
 
 - A room *does not warm up*: it stays more than 1 °C below its target through two hours of heating without gaining 0.2 °C. A stuck or unpowered valve, air in the radiator, or a boiler that does not fire all look like this. A room with an open window or a valve alarm is left out.
 - A room *keeps warming above its target*: it is more than 1 °C too warm and still gains 0.3 °C through an hour of heating for other rooms. This points to a valve that is stuck open. It is only checked after sunset and never for the main room, because the sun and radiators without a valve cause the same.
+- A valve *is not calibrated*: the valve of a room, or of a radiator of the main room, has a calibration sensor that is off. Such a valve may not open or close fully.
 
 ## Boiler Trends
 

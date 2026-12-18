@@ -12,7 +12,7 @@ from typing import Deque, Optional
 
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass
 from homeassistant.components.sensor import SensorDeviceClass
-from homeassistant.const import STATE_ON
+from homeassistant.const import STATE_OFF, STATE_ON
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.storage import Store
@@ -59,6 +59,7 @@ VALVE_SATURATED_PERCENT = 90.0
 VALVE_THROTTLED_PERCENT = 30.0
 
 UNIQUE_ID_WINDOW_OPEN = "window_open"
+UNIQUE_ID_CALIBRATED = "calibrated"
 UNIQUE_ID_VALVE_ALARM = "valve_alarm"
 UNIQUE_ID_DEVICE_TEMPERATURE = "device_temperature"
 
@@ -69,6 +70,7 @@ class RoomSignalReading:
 
     window_open: bool = False
     valve_alarm: bool = False
+    valve_uncalibrated: bool = False
     device_temperature: Optional[float] = None
 
 
@@ -87,12 +89,17 @@ class RoomSignals:
         return RoomSignalReading(
             window_open=any(RoomSignals._is_on(hass, item) for item in entries if RoomSignals._is_window(item)),
             valve_alarm=any(RoomSignals._is_on(hass, item) for item in entries if RoomSignals._is_valve_alarm(item)),
+            valve_uncalibrated=any(RoomSignals._is_off(hass, item) for item in entries if RoomSignals._is_calibration(item)),
             device_temperature=RoomSignals._device_temperature(hass, entries),
         )
 
     @staticmethod
     def _is_on(hass: HomeAssistant, entry: er.RegistryEntry) -> bool:
         return (state := hass.states.get(entry.entity_id)) is not None and state.state == STATE_ON
+
+    @staticmethod
+    def _is_off(hass: HomeAssistant, entry: er.RegistryEntry) -> bool:
+        return (state := hass.states.get(entry.entity_id)) is not None and state.state == STATE_OFF
 
     @staticmethod
     def _is_window(entry: er.RegistryEntry) -> bool:
@@ -104,6 +111,10 @@ class RoomSignals:
     @staticmethod
     def _is_valve_alarm(entry: er.RegistryEntry) -> bool:
         return entry.domain == "binary_sensor" and UNIQUE_ID_VALVE_ALARM in entry.unique_id
+
+    @staticmethod
+    def _is_calibration(entry: er.RegistryEntry) -> bool:
+        return entry.domain == "binary_sensor" and UNIQUE_ID_CALIBRATED in entry.unique_id
 
     @staticmethod
     def _device_temperature(hass: HomeAssistant, entries: list[er.RegistryEntry]) -> Optional[float]:

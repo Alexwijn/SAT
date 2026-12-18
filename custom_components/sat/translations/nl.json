@@ -437,6 +437,10 @@
       "title": "{room} blijft opwarmen boven de doeltemperatuur",
       "description": "{room} van {name} is meer dan 1 °C warmer dan de doeltemperatuur en warmt nog steeds op terwijl de ketel voor andere ruimtes stookt. De radiatorkraan zit mogelijk vast in open stand of sluit niet volledig. Een andere warmtebron in de ruimte heeft hetzelfde effect."
     },
+    "valve_not_calibrated": {
+      "title": "De kraan van {room} is niet gekalibreerd",
+      "description": "De radiatorkraan van {room} van {name} meldt dat hij niet is gekalibreerd en gaat daardoor mogelijk niet volledig open of dicht. Start de kalibratie op de kraan zelf of vanaf de apparaatpagina. Dit verdwijnt vanzelf zodra de kraan meldt dat hij is gekalibreerd."
+    },
     "control_loop_stalled": {
       "title": "Verwarmingsregeling reageert niet meer",
       "description": "SAT heeft voor {name} al 15 minuten geen regelcyclus afgerond, waardoor de ketel de warmtevraag mogelijk niet volgt. Controleer de verbinding met de ketel en het logboek en herlaad daarna de integratie. Deze melding verdwijnt zodra de regeling wordt hervat."

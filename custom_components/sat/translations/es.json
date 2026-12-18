@@ -437,6 +437,10 @@
       "title": "{room} sigue calentándose por encima de su objetivo",
       "description": "{room} de {name} está más de 1 °C por encima de su objetivo y sigue calentándose mientras la caldera calienta otras habitaciones. Puede que la válvula del radiador esté atascada en posición abierta o no cierre del todo. Otra fuente de calor en la habitación tiene el mismo efecto."
     },
+    "valve_not_calibrated": {
+      "title": "La válvula de {room} no está calibrada",
+      "description": "La válvula de radiador de {room} de {name} informa de que no está calibrada, por lo que puede no abrirse o cerrarse del todo. Inicia la calibración en la válvula o desde la página del dispositivo. Este aviso desaparece solo en cuanto la válvula informa de que está calibrada."
+    },
     "control_loop_stalled": {
       "title": "El control de calefacción no responde",
       "description": "SAT no ha completado ningún ciclo de control para {name} en 15 minutos, por lo que la caldera puede no seguir la demanda. Compruebe la conexión con la caldera y el registro y, después, recargue la integración. Este aviso desaparece cuando se reanuda el control."

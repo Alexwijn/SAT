@@ -437,6 +437,10 @@
       "title": "{room} continua a scaldarsi oltre il suo obiettivo",
       "description": "{room} di {name} supera il suo obiettivo di più di 1 °C e continua a scaldarsi mentre la caldaia riscalda altre stanze. La valvola del radiatore potrebbe essere bloccata in posizione aperta o non chiudersi del tutto. Un'altra fonte di calore nella stanza ha lo stesso effetto."
     },
+    "valve_not_calibrated": {
+      "title": "La valvola di {room} non è calibrata",
+      "description": "La valvola del radiatore di {room} di {name} segnala di non essere calibrata, quindi potrebbe non aprirsi o chiudersi del tutto. Avvia la calibrazione sulla valvola o dalla pagina del dispositivo. L'avviso scompare da solo non appena la valvola segnala di essere calibrata."
+    },
     "control_loop_stalled": {
       "title": "La regolazione del riscaldamento non risponde",
       "description": "SAT non completa un ciclo di regolazione per {name} da 15 minuti, quindi la caldaia potrebbe non seguire la richiesta. Controllare la connessione alla caldaia e il registro, poi ricaricare l'integrazione. L'avviso scompare quando la regolazione riprende."

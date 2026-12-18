@@ -437,6 +437,10 @@
       "title": "{room} keeps warming above its target",
       "description": "{room} on {name} is more than 1 °C above its target and still warming while the boiler heats for other rooms. Its radiator valve may be stuck open or not closing fully. Another heat source in the room has the same effect."
     },
+    "valve_not_calibrated": {
+      "title": "{room} has a valve that is not calibrated",
+      "description": "The radiator valve of {room} on {name} reports that it is not calibrated, so it may not open or close fully. Start its calibration on the valve or from its device page. This clears itself once the valve reports it is calibrated."
+    },
     "control_loop_stalled": {
       "title": "Heating control stopped responding",
       "description": "SAT has not completed a control cycle for {name} in 15 minutes, so the boiler may not follow the demand. Check the connection to the boiler and the log, then reload the integration. This clears itself when control resumes."
