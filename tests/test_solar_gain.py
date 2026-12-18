@@ -142,3 +142,20 @@ def test_single_sensor_tick_does_not_trigger():
     assert snapshot.active is False
     assert snapshot.rise_per_hour is not None
     assert snapshot.rise_per_hour < 0.6
+
+
+def test_default_elevation_counts_a_low_winter_sun():
+    controller = SolarGainController(_config(enabled=True))
+    snapshot = None
+
+    for temperature, moment in ((20.5, 0.0), (21.3, 900.0)):
+        snapshot = controller.update(SolarGainSignals(
+            sample=SolarGainSample(temperature=temperature, timestamp=moment),
+            valves_open=True,
+            sun_elevation=8.0,
+            flame_active=False,
+            is_heating_mode=True,
+            relative_modulation=None,
+        ))
+
+    assert snapshot.active is True
