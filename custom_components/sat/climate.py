@@ -36,7 +36,7 @@ from .entity import SatEntity
 from .entry_data import SatConfig, get_entry_data
 from .heating_control import SatHeatingControl
 from .helpers import float_value
-from .presets import RoomPresets, preset_temperatures
+from .presets import PRESET_TEMPERATURE_KEYS, RoomPresets, preset_temperatures
 from .summer_simmer import SummerSimmer
 from .types import PWMStatus
 
@@ -74,9 +74,10 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry, asyn
     platform.async_register_entity_service(
         SERVICE_ESTIMATE_PREHEAT,
         {
-            vol.Required("target_temperature"): vol.Coerce(float),
             vol.Optional("ready_time"): cv.datetime,
             vol.Optional("room"): vol.Any(None, "", cv.entity_id),
+            vol.Optional("target_temperature"): vol.Coerce(float),
+            vol.Optional("preset"): vol.Any(None, "", vol.In(PRESET_TEMPERATURE_KEYS)),
         },
         "async_estimate_preheat",
         supports_response=SupportsResponse.ONLY,
@@ -300,8 +301,13 @@ class SatClimate(SatEntity, ClimateEntity, RestoreEntity):
         else:
             self._heating_control.disable_pwm()
 
-    async def async_estimate_preheat(self, target_temperature: float, ready_time: Optional[datetime] = None, room: Optional[str] = None) -> dict[str, Any]:
+    async def async_estimate_preheat(self, target_temperature: Optional[float] = None, ready_time: Optional[datetime] = None, room: Optional[str] = None, preset: Optional[str] = None) -> dict[str, Any]:
         """Service to estimate how long before the ready time heating has to start."""
+        if preset:
+            target_temperature = self._room_presets.target(room, preset) if room else self._presets[preset]
+        elif target_temperature is None:
+            raise ServiceValidationError("A target temperature or a preset is required")
+
         return await self._demand_control.async_estimate_preheat(target_temperature, ready_time, room)
 
     async def async_set_temperature(self, **kwargs: Any) -> None:

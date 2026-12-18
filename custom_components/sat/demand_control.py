@@ -41,7 +41,7 @@ from .helpers import clamp, ensure_list, event_timestamp, is_state_stale, state_
 from .inside_temperature import InsideTemperature
 from .outside_temperature import OutsideTemperature
 from .pid import PID, PID_UPDATE_INTERVAL
-from .preheat import PreheatForecast, PreheatMonitor
+from .preheat import PreheatEstimate, PreheatForecast, PreheatMonitor
 from .room_balance import BoilerObservation, MAIN_ROOM_ID, RoomBalanceMonitor, RoomObservation, RoomSignals
 from .seasonal_curve import SeasonalCurveMonitor
 from .solar_gain import SolarGainController, SolarGainSample, SolarGainSignals, SolarGainSnapshot
@@ -543,7 +543,7 @@ class SatDemandControl:
 
         return True
 
-    async def async_estimate_preheat(self, target_temperature: float, ready_time: Optional[datetime] = None, room: Optional[str] = None) -> dict[str, Any]:
+    async def async_estimate_preheat(self, target_temperature: Optional[float], ready_time: Optional[datetime] = None, room: Optional[str] = None) -> dict[str, Any]:
         """Estimate how long before the ready time heating has to start."""
         room_id, current_temperature = MAIN_ROOM_ID, self.current_temperature
 
@@ -564,21 +564,22 @@ class SatDemandControl:
         rate = self._preheat.rate(room_id, outside_temperature)
 
         lead_minutes = None
-        if rate is not None and current_temperature is not None:
+        if rate is not None and current_temperature is not None and target_temperature is not None:
             lead_minutes = rate.lead_minutes(target_temperature - current_temperature)
 
-        start_time = None
-        if lead_minutes is not None and ready_time is not None:
-            start_time = (ready_time - timedelta(minutes=lead_minutes)).isoformat()
+        estimate = PreheatEstimate(
+            ready_time=ready_time,
+            lead_minutes=lead_minutes,
+            target_temperature=target_temperature,
+            outside_temperature=outside_temperature,
+            forecast_used=forecast_temperature is not None,
+            episodes=len(self._preheat.episodes(room_id)),
+            rate_per_hour=rate.rate_per_hour if rate is not None else None,
+        )
 
-        return {
-            "start_time": start_time,
-            "lead_minutes": lead_minutes,
-            "outside_temperature": outside_temperature,
-            "forecast_used": forecast_temperature is not None,
-            "episodes": len(self._preheat.episodes(room_id)),
-            "rate_per_hour": rate.rate_per_hour if rate is not None else None,
-        }
+        self._preheat.remember(room_id, estimate, dt_util.now())
+
+        return estimate.response()
 
     @callback
     def control_pid(self, _time: Optional[datetime] = None) -> None:

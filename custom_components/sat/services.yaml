@@ -24,8 +24,7 @@ estimate_preheat:
   fields:
     target_temperature:
       name: Target temperature
-      description: The temperature the room should reach.
-      required: true
+      description: The temperature the room should reach. Required without a preset.
       example: 20.0
       selector:
         number:
@@ -47,3 +46,15 @@ estimate_preheat:
         entity:
           filter:
             domain: climate
+    preset:
+      name: Preset
+      description: Use the temperature this preset means for the main thermostat or the room, instead of the target temperature.
+      example: comfort
+      selector:
+        select:
+          options:
+            - home
+            - away
+            - sleep
+            - comfort
+            - activity

@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import logging
 from collections import deque
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timedelta
 from math import ceil, floor
 from statistics import fmean, median
-from typing import Deque, Optional
+from typing import Any, Deque, Optional
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.storage import Store
@@ -64,6 +64,48 @@ class PreheatRate:
             return 0
 
         return ceil(deficit / self.rate_per_hour * 60 * LEAD_TIME_MARGIN)
+
+
+@dataclass(frozen=True, slots=True)
+class PreheatEstimate:
+    """When heating has to start for a room to reach a target by a ready time."""
+
+    episodes: int = 0
+    forecast_used: bool = False
+    lead_minutes: Optional[int] = None
+    ready_time: Optional[datetime] = None
+    started_at: Optional[datetime] = None
+    rate_per_hour: Optional[float] = None
+    target_temperature: Optional[float] = None
+    outside_temperature: Optional[float] = None
+
+    @property
+    def start_time(self) -> Optional[datetime]:
+        """Return the moment heating has to start."""
+        if self.lead_minutes is None or self.ready_time is None:
+            return None
+
+        return self.ready_time - timedelta(minutes=self.lead_minutes)
+
+    def due(self, now: datetime) -> bool:
+        """Return whether heating has to run now to be ready in time."""
+        return self.start_time is not None and self.start_time <= now < self.ready_time
+
+    def expired(self, now: datetime) -> bool:
+        """Return whether the ready time has passed."""
+        return self.ready_time is None or self.ready_time <= now
+
+    def response(self) -> dict[str, Any]:
+        """Return the answer of the estimate service."""
+        return {
+            "episodes": self.episodes,
+            "lead_minutes": self.lead_minutes,
+            "rate_per_hour": self.rate_per_hour,
+            "forecast_used": self.forecast_used,
+            "target_temperature": self.target_temperature,
+            "outside_temperature": self.outside_temperature,
+            "start_time": self.start_time.isoformat() if self.start_time is not None else None,
+        }
 
 
 class RoomRecoveryTracker:
@@ -201,6 +243,7 @@ class PreheatMonitor:
         self._store: Optional[Store] = None
         self._hass: Optional[HomeAssistant] = None
         self._episodes: Deque[RecoveryEpisode] = deque()
+        self._estimates: dict[str, PreheatEstimate] = {}
         self._trackers: dict[str, RoomRecoveryTracker] = {}
 
     async def async_added_to_hass(self, hass: HomeAssistant) -> None:
@@ -227,6 +270,26 @@ class PreheatMonitor:
     def rate(self, room_id: str, outside_temperature: Optional[float]) -> Optional[PreheatRate]:
         """Return the rate to expect for a room at the given outside temperature."""
         return PreheatEvaluator.rate(self.episodes(room_id), outside_temperature)
+
+    def estimate(self, room_id: str, now: datetime) -> Optional[PreheatEstimate]:
+        """Return the latest estimate of a room whose ready time is still ahead."""
+        if (estimate := self._estimates.get(room_id)) is None or estimate.expired(now):
+            return None
+
+        return estimate
+
+    def remember(self, room_id: str, estimate: PreheatEstimate, now: datetime) -> None:
+        """Keep an estimate with a ready time, and when the heating for that ready time became due."""
+        if estimate.ready_time is None:
+            return
+
+        started_at = now if estimate.due(now) else None
+        previous = self.estimate(room_id, now)
+
+        if previous is not None and previous.started_at is not None and previous.ready_time == estimate.ready_time:
+            started_at = previous.started_at
+
+        self._estimates[room_id] = replace(estimate, started_at=started_at)
 
     def observe(self, boiler: BoilerObservation, rooms: list[RoomObservation], now: float) -> None:
         """Process the current state of all rooms."""

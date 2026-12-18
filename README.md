@@ -489,7 +489,7 @@ Where the heating curve recommendation looks at the last week, this looks at up 
 
 SAT ships three automation blueprints in [`blueprints/automation/sat/`](blueprints/automation/sat) that you can import into Home Assistant:
 
-- *Adaptive Preheat*: starts heating early so the room is at temperature by a chosen time or the start of the next calendar event. The lead time comes from the `sat.estimate_preheat` service, which learns how fast each room recovers at different outside temperatures. It uses the forecast when a weather entity with hourly forecasts is one of your outside sensors, and otherwise the current outside temperature.
+- *Adaptive Preheat*: starts heating early so the room is at temperature by a chosen time or the start of the next calendar event. The lead time comes from the `sat.estimate_preheat` service, which learns how fast each room recovers at different outside temperatures. It uses the forecast when a weather entity with hourly forecasts is one of your outside sensors, and otherwise the current outside temperature. You can limit it to certain days of the week, and pick a SAT preset instead of a fixed temperature: the SAT thermostat is then switched to that preset, and a room is set to the temperature it has under that preset. The *Preheat Rate* sensor of the thermostat and of every room shows the learned rate in °C per hour, with the number of recoveries behind it, the rate per outside temperature band, and the ready time, start time and target of the latest estimate. Its `preheating` attribute is on from the moment heating had to start until the ready time; that moment is only known once SAT has learned a rate for the room.
 - *Presence Presets*: switches between the home and away presets based on a person, group, or device tracker.
 - *Holiday Mode*: follows a calendar; for the duration of an event it switches to the away preset and turns domestic hot water off, restoring both afterwards.
 
@@ -501,7 +501,7 @@ Import them via Settings → Automations & scenes → Blueprints → Import blue
 
 - `sat.reset_integral`: Resets the integral part of the PID controller of a SAT climate entity.
 - `sat.pulse_width_modulation`: Forces Pulse Width Modulation on or off for a SAT climate entity. SAT may switch it again right after.
-- `sat.estimate_preheat`: Estimates how long before a ready time heating has to start, for the main thermostat or a room.
+- `sat.estimate_preheat`: Estimates how long before a ready time heating has to start, for the main thermostat or a room, to reach a target temperature or the temperature of a preset.
 
 ---
 
