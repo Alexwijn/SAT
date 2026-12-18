@@ -117,7 +117,7 @@ class PWM:
 
     @property
     def cycles_this_hour(self) -> int:
-        """Return the number of duty cycles started in the last hour."""
+        """Return the number of duty cycles that ignited the burner in the last hour."""
         return len(self._cycle_starts)
 
     def enable(self) -> None:
@@ -223,12 +223,11 @@ class PWM:
         # -------------------------
         if self._status in (PWMStatus.OFF, PWMStatus.IDLE):
             if on_time_seconds >= HEATER_STARTUP_TIMEFRAME and (self._status == PWMStatus.IDLE or elapsed >= off_time_seconds):
-                if self.cycles_this_hour >= self._config.cycles_per_hour:
+                if not heating_burn and self.cycles_this_hour >= self._config.cycles_per_hour:
                     self._status = PWMStatus.OFF
                     _LOGGER.info("Reached max cycles per hour, preventing new duty cycle.")
                     return
 
-                self._cycle_starts.append(timestamp)
                 self._status = PWMStatus.ON
                 self._last_update = timestamp
                 self._waiting_for_flame_on = not device_state.flame_active
@@ -257,6 +256,7 @@ class PWM:
                     self._last_update = timestamp
                     self._flame_on_at = timestamp
                     self._waiting_for_flame_on = False
+                    self._cycle_starts.append(timestamp)
                     _LOGGER.info("PWM ON phase synced to flame ignition.")
                     return
                 elif elapsed < PWM_IGNITION_TIMEOUT_SECONDS:

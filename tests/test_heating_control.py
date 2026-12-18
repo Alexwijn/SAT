@@ -922,6 +922,22 @@ async def test_cold_ignition_keeps_pwm_with_a_known_floor(heating_control, coord
     assert heating_control.pwm_state.enabled is False
 
 
+async def test_sustained_overshoot_takes_over_the_burn_with_a_spent_cycle_budget(heating_control, coordinator):
+    await coordinator.async_set_heater_state(HeaterState.ON)
+    await coordinator.async_set_boiler_temperature(47.0)
+
+    now = timestamp()
+    pwm = heating_control._pwm
+    pwm._cycle_starts = [now] * pwm._config.cycles_per_hour
+
+    for offset in (0.0, OVERSHOOT_SUSTAIN_SECONDS + 1):
+        await heating_control.update(_demand_at(41.6, now + offset))
+
+    assert heating_control.pwm_state.status is PWMStatus.ON
+    assert heating_control.control_setpoint > MINIMUM_SETPOINT
+    assert pwm.cycles_this_hour == pwm._config.cycles_per_hour
+
+
 async def test_coordinator_release_switches_heating_off_once(coordinator, monkeypatch):
     await coordinator.async_set_heater_state(HeaterState.ON)
     await coordinator.async_set_control_setpoint(50.0)
