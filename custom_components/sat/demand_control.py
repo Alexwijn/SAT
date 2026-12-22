@@ -650,7 +650,7 @@ class SatDemandControl:
         if temperature_state is not None:
             self._solar_gain_snapshot = self._solar_gain.update(
                 SolarGainSignals(
-                    sample=SolarGainSample(temperature=temperature_state.current, timestamp=now),
+                    sample=SolarGainSample(temperature=temperature_state.current, timestamp=now, shortfall=temperature_state.error),
                     valves_open=self.valves_open,
                     sun_elevation=self._sun_elevation(),
                     flame_active=self._coordinator.flame_active,

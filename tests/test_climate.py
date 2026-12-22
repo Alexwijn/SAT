@@ -258,7 +258,8 @@ def test_register_event_listeners_is_idempotent(monkeypatch, demand_control):
     assert calls == first_counts
 
 
-def test_control_pid_freezes_integral_when_solar_gain_detected(monkeypatch, hass, demand_control):
+@pytest.mark.parametrize(("target", "frozen"), [(20.0, True), (21.0, False)])
+def test_control_pid_freezes_integral_when_solar_gain_detected(monkeypatch, hass, demand_control, target, frozen):
     _update_climate_config(demand_control, options={
         CONF_SOLAR_GAIN_COMPENSATION: True,
         CONF_SOLAR_GAIN_FREEZE_INTEGRAL: True,
@@ -267,7 +268,7 @@ def test_control_pid_freezes_integral_when_solar_gain_detected(monkeypatch, hass
     })
 
     now = dt_util.utcnow()
-    demand_control._target_temperature = 21.0
+    demand_control._target_temperature = target
     demand_control._hvac_mode = HVACMode.HEAT
     hass.states.async_set("sensor.test_inside_sensor", "20.0")
     hass.states.async_set("sensor.test_outside_sensor", "5")
@@ -284,7 +285,7 @@ def test_control_pid_freezes_integral_when_solar_gain_detected(monkeypatch, hass
     hass.states.async_set("sensor.test_inside_sensor", "20.3")
     demand_control.control_pid(now + timedelta(minutes=15))
 
-    assert calls[-1] is True
+    assert calls[-1] is frozen
 
 
 async def test_reset_integral_entity_service(hass, climate, demand_control):
