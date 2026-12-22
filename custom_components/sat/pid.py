@@ -85,7 +85,7 @@ class PID:
             return 0.0
 
         automatic_gain_value = 4 if self._heating_system == HeatingSystem.UNDERFLOOR else 3
-        return round((self._config.heating_curve_coefficient * self._heating_curve.value) / automatic_gain_value, 6)
+        return round((2 * self._heating_curve.value) / automatic_gain_value, 6)
 
     @property
     def ki(self) -> Optional[float]:

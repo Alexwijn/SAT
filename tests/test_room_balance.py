@@ -27,6 +27,7 @@ from custom_components.sat.room_balance import (
     EVALUATION_WINDOW_DAYS,
     FALLING_SHORT_CELSIUS,
     MAIN_ROOM_ID,
+    MINIMUM_DAILY_SAMPLES,
     MINIMUM_TARGET_SAMPLES,
     RoomBalance,
     RoomBalanceAccumulator,
@@ -83,7 +84,30 @@ def test_room_far_below_target_still_qualifies():
 
     assert monitor.days[0].shortfall == 3.0
     assert monitor.days[0].sample_count == 1
-    assert monitor.days[0].implied_coefficient == 2.5
+
+
+def test_room_without_a_coefficient_is_still_sampled():
+    monitor = _monitor()
+
+    monitor.observe(_boiler(), [_room(implied_coefficient=None)], START)
+    _complete_day(monitor)
+
+    assert monitor.days[0].shortfall == 1.5
+    assert monitor.days[0].sample_count == 1
+    assert monitor.days[0].implied_coefficient is None
+
+
+@pytest.mark.parametrize(("samples", "coefficient"), [(MINIMUM_DAILY_SAMPLES - 1, None), (MINIMUM_DAILY_SAMPLES, 2.5)])
+def test_coefficient_of_a_day_needs_enough_samples(samples, coefficient):
+    monitor = _monitor()
+
+    for index in range(MINIMUM_DAILY_SAMPLES):
+        monitor.observe(_boiler(), [_room(implied_coefficient=2.5 if index < samples else None)], START + index * SAMPLE_INTERVAL_SECONDS)
+
+    _complete_day(monitor)
+
+    assert monitor.days[0].sample_count == MINIMUM_DAILY_SAMPLES
+    assert monitor.days[0].implied_coefficient == coefficient
 
 
 @pytest.mark.parametrize("boiler", [_boiler(eligible=False), _boiler(heating=False)])
@@ -98,7 +122,6 @@ def test_ineligible_system_records_nothing(boiler):
 
 @pytest.mark.parametrize("room", [
     _room(steady=False),
-    _room(implied_coefficient=None),
     _room(shortfall=None),
     _room(signals=RoomSignalReading(window_open=True)),
     _room(signals=RoomSignalReading(valve_alarm=True)),
@@ -149,7 +172,7 @@ async def test_history_survives_a_reload_and_drops_unknown_rooms(hass):
 
     monitor.observe(_boiler(), [_room(), _room("climate.removed")], START)
     _complete_day(monitor)
-    monitor.observe(_boiler(), [_room(implied_coefficient=3.0)], START + DAY_SECONDS + 1)
+    monitor.observe(_boiler(), [_room(shortfall=3.0)], START + DAY_SECONDS + 1)
     await monitor.async_save_data()
 
     restored = _monitor()
@@ -158,7 +181,7 @@ async def test_history_survives_a_reload_and_drops_unknown_rooms(hass):
     assert [day.room_id for day in restored.days] == [ROOM]
 
     restored.observe(_boiler(eligible=False), [], START + 2 * DAY_SECONDS)
-    assert restored.days[1].implied_coefficient == 3.0
+    assert restored.days[1].shortfall == 3.0
 
 
 def _point(timestamp: float, temperature: float, flow_temperature: float = 50.0) -> WarmUpPoint:
@@ -446,7 +469,7 @@ async def test_climate_feeds_the_monitor_without_valve_data(room_states, hass, c
 TODAY = date(2026, 11, 15)
 
 
-def _days(room_id: str, coefficient: float = 2.0, shortfall: float = 0.0, calling: float = 0.8, response: Optional[float] = None, valve: Optional[float] = None, count: int = 7, samples: int = 24) -> list[RoomBalanceDay]:
+def _days(room_id: str, coefficient: Optional[float] = 2.0, shortfall: float = 0.0, calling: float = 0.8, response: Optional[float] = None, valve: Optional[float] = None, count: int = 7, samples: int = 24) -> list[RoomBalanceDay]:
     return [
         RoomBalanceDay(
             date=(TODAY - timedelta(days=age)).isoformat(),
@@ -538,6 +561,46 @@ def test_flow_premium_is_calculated_from_the_reference():
     assert result["cold"].reference_coefficient == 2.0
     assert result["cold"].flow_premium == 5.0
     assert result["a"].flow_premium == 0.0
+
+
+def test_room_without_a_coefficient_is_judged_on_its_other_signals():
+    result = _evaluate(_days("flat", coefficient=None, shortfall=1.0, response=0.02), _days("a", response=0.05), _days("b", response=0.05))
+
+    assert result["flat"].days == 7
+    assert result["flat"].flow_premium is None
+    assert result["flat"].implied_coefficient is None
+    assert result["flat"].reference_coefficient == 2.0
+    assert result["flat"].status == RoomBalanceStatus.UNDERSUPPLIED
+
+
+def test_room_without_a_coefficient_has_no_demand_signal():
+    result = _evaluate(_days("flat", coefficient=None, shortfall=1.0), _days("a"), _days("b"))
+
+    assert result["flat"].status == RoomBalanceStatus.BALANCED
+    assert result["a"].status == RoomBalanceStatus.BALANCED
+
+
+def test_coefficient_of_a_room_needs_enough_days():
+    result = _evaluate(_days("flat", coefficient=9.0, shortfall=1.0, count=4) + _days("flat", coefficient=None, shortfall=1.0)[4:], _days("a"), _days("b"))
+
+    assert result["flat"].days == 7
+    assert result["flat"].implied_coefficient is None
+    assert result["flat"].status == RoomBalanceStatus.BALANCED
+
+
+def test_reference_needs_two_rooms_with_a_coefficient():
+    result = _evaluate(_days("cold", coefficient=3.0, shortfall=1.0), _days("a", coefficient=None), _days("b", coefficient=None))
+
+    assert result["cold"].flow_premium is None
+    assert result["cold"].reference_coefficient is None
+    assert result["cold"].status == RoomBalanceStatus.BALANCED
+
+
+def test_throttled_room_without_a_coefficient_is_oversupplied_next_to_an_undersupplied_room():
+    result = _evaluate(_days("cold", coefficient=3.0, shortfall=1.0), _days("open", coefficient=None, valve=20.0), _days("a"), _days("b"))
+
+    assert result["cold"].status == RoomBalanceStatus.UNDERSUPPLIED
+    assert result["open"].status == RoomBalanceStatus.OVERSUPPLIED
 
 
 def test_one_signal_with_a_saturated_valve_is_undersupplied():

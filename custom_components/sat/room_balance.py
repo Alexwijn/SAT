@@ -202,10 +202,10 @@ class RoomBalanceAccumulator:
 
     @property
     def has_data(self) -> bool:
-        return bool(self.target_samples or self.implied_coefficients or self.warm_up_responses or self.heat_rises or self.cooling_time_constants)
+        return bool(self.target_samples or self.shortfalls or self.warm_up_responses or self.heat_rises or self.cooling_time_constants)
 
     def to_day(self, day: str, room_id: str) -> RoomBalanceDay:
-        sample_count = len(self.implied_coefficients)
+        sample_count = len(self.shortfalls)
 
         return RoomBalanceDay(
             date=day,
@@ -220,7 +220,7 @@ class RoomBalanceAccumulator:
             heat_rise=median(self.heat_rises) if self.heat_rises else None,
             valve_position=median(self.valve_positions) if self.valve_positions else None,
             warm_up_response=median(self.warm_up_responses) if self.warm_up_responses else None,
-            implied_coefficient=median(self.implied_coefficients) if self.implied_coefficients else None,
+            implied_coefficient=median(self.implied_coefficients) if len(self.implied_coefficients) >= MINIMUM_DAILY_SAMPLES else None,
             cooling_time_constant=median(self.cooling_time_constants) if self.cooling_time_constants else None,
         )
 
@@ -390,16 +390,22 @@ class RoomBalanceEvaluator:
         if len(comparable) < MINIMUM_COMPARABLE_ROOMS:
             return summaries
 
-        reference_coefficient = median(summary.implied_coefficient for summary in comparable.values())
         responses = [summary.warm_up_response for summary in comparable.values() if RoomBalanceEvaluator._has_response(summary)]
+        coefficients = [summary.implied_coefficient for summary in comparable.values() if summary.implied_coefficient is not None]
+
         reference_response = median(responses) if len(responses) >= MINIMUM_COMPARABLE_ROOMS else None
+        reference_coefficient = median(coefficients) if len(coefficients) >= MINIMUM_COMPARABLE_ROOMS else None
 
         rooms = {
-            room_id: replace(summary, reference_coefficient=reference_coefficient, reference_warm_up_response=reference_response, flow_premium=RoomBalanceEvaluator._flow_premium(summary, reference_coefficient))
+            room_id: replace(summary, reference_coefficient=reference_coefficient, reference_warm_up_response=reference_response)
             for room_id, summary in comparable.items()
         }
 
-        rooms = {room_id: replace(room, status=RoomBalanceEvaluator._supply_status(room)) for room_id, room in rooms.items()}
+        rooms = {
+            room_id: replace(room, status=RoomBalanceEvaluator._supply_status(room), flow_premium=RoomBalanceEvaluator._flow_premium(room))
+            for room_id, room in rooms.items()
+        }
+
         any_undersupplied = any(room.status == RoomBalanceStatus.UNDERSUPPLIED for room in rooms.values())
 
         return summaries | {
@@ -420,6 +426,7 @@ class RoomBalanceEvaluator:
     @staticmethod
     def _summary(days: list[RoomBalanceDay]) -> RoomBalance:
         qualifying = [day for day in days if day.sample_count >= MINIMUM_DAILY_SAMPLES]
+        coefficients = [day.implied_coefficient for day in qualifying if day.implied_coefficient is not None]
 
         def middle(values: list[Optional[float]]) -> Optional[float]:
             present = [value for value in values if value is not None]
@@ -435,8 +442,8 @@ class RoomBalanceEvaluator:
             valve_position=middle([day.valve_position for day in qualifying]),
             calling_fraction=middle([day.calling_fraction for day in qualifying]),
             warm_up_response=middle([day.warm_up_response for day in days]),
-            implied_coefficient=middle([day.implied_coefficient for day in qualifying]),
             cooling_time_constant=middle([day.cooling_time_constant for day in days]),
+            implied_coefficient=median(coefficients) if len(coefficients) >= MINIMUM_QUALIFYING_DAYS else None,
         )
 
     @staticmethod
@@ -444,11 +451,19 @@ class RoomBalanceEvaluator:
         return room.warm_up_response is not None and room.warm_up_episodes >= MINIMUM_WARM_UP_EPISODES
 
     @staticmethod
-    def _flow_premium(room: RoomBalance, reference_coefficient: float) -> Optional[float]:
-        if room.shape is None or room.implied_coefficient is None:
+    def _excess_demand(room: RoomBalance) -> Optional[float]:
+        """Return how far the coefficient of a room is above the reference, when both are known."""
+        if room.implied_coefficient is None or room.reference_coefficient is None:
             return None
 
-        return round(max(0.0, room.implied_coefficient - reference_coefficient) / 4 * room.shape, 1)
+        return room.implied_coefficient - room.reference_coefficient
+
+    @staticmethod
+    def _flow_premium(room: RoomBalance) -> Optional[float]:
+        if room.shape is None or (excess_demand := RoomBalanceEvaluator._excess_demand(room)) is None:
+            return None
+
+        return round(max(0.0, excess_demand) / 4 * room.shape, 1)
 
     @staticmethod
     def _supply_status(room: RoomBalance) -> RoomBalanceStatus:
@@ -467,7 +482,7 @@ class RoomBalanceEvaluator:
 
     @staticmethod
     def _is_high_demand(room: RoomBalance) -> bool:
-        return room.implied_coefficient - room.reference_coefficient >= HIGH_DEMAND_MINIMUM_DIFFERENCE
+        return (excess_demand := RoomBalanceEvaluator._excess_demand(room)) is not None and excess_demand >= HIGH_DEMAND_MINIMUM_DIFFERENCE
 
     @staticmethod
     def _is_slow(room: RoomBalance) -> bool:
@@ -478,7 +493,10 @@ class RoomBalanceEvaluator:
 
     @staticmethod
     def _is_oversupplied(room: RoomBalance) -> bool:
-        if room.status != RoomBalanceStatus.BALANCED or room.implied_coefficient > room.reference_coefficient:
+        if room.status != RoomBalanceStatus.BALANCED:
+            return False
+
+        if (excess_demand := RoomBalanceEvaluator._excess_demand(room)) is not None and excess_demand > 0:
             return False
 
         if room.valve_position is not None and room.valve_position <= VALVE_THROTTLED_PERCENT:
@@ -620,11 +638,10 @@ class RoomBalanceMonitor:
         self._schedule_save(now)
 
     def _record_steady_sample(self, room: RoomObservation) -> None:
-        if not room.steady or room.implied_coefficient is None or room.shortfall is None or self._is_excluded(room):
+        if not room.steady or room.shortfall is None or self._is_excluded(room):
             return
 
         accumulator = self._current.setdefault(room.room_id, RoomBalanceAccumulator())
-        accumulator.implied_coefficients.append(room.implied_coefficient)
         accumulator.shortfalls.append(room.shortfall)
         accumulator.calling_samples += 1 if room.calling else 0
 
@@ -633,6 +650,9 @@ class RoomBalanceMonitor:
 
         if room.valve_position is not None:
             accumulator.valve_positions.append(room.valve_position)
+
+        if room.implied_coefficient is not None:
+            accumulator.implied_coefficients.append(room.implied_coefficient)
 
     def _track_warm_up(self, boiler: BoilerObservation, room: RoomObservation, now: float) -> None:
         tracker = self._warm_up.setdefault(room.room_id, RoomWarmUpTracker())
