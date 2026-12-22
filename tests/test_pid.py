@@ -123,6 +123,16 @@ def test_automatic_gains_calculation():
     assert pid.kd == round(0.07 * 8400 * 20.0, 6)
 
 
+@pytest.mark.parametrize("coefficient", [0.8, 2.0, 3.5])
+@pytest.mark.parametrize("heating_system, expected", [(HeatingSystem.RADIATORS, 26.666667), (HeatingSystem.UNDERFLOOR, 20.0)])
+def test_automatic_gains_follow_the_curve_value_and_not_the_coefficient(heating_system, expected, coefficient):
+    pid = _make_pid(heating_system, config=_pid_config(automatic_gains=True, heating_curve_coefficient=coefficient), heating_curve_value=40.0)
+
+    assert pid.kp == expected
+    assert pid.ki == round(expected / 8400, 6)
+    assert pid.kd == round(0.07 * 8400 * expected, 6)
+
+
 def test_integral_accumulates_inside_deadband_and_holds_outside():
     pid = _make_pid(
         HeatingSystem.RADIATORS,
