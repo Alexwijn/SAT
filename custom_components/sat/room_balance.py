@@ -522,6 +522,7 @@ class RoomBalanceMonitor:
         if not (data := await self._store.async_load()):
             return
 
+        self._balances = None
         self._days = deque(day for day in (RoomBalanceDay(**item) for item in data.get("days", [])) if day.room_id in self._room_ids)
         self._current_date = data.get("current_date")
         self._current = {

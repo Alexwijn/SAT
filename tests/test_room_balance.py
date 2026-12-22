@@ -840,6 +840,25 @@ async def test_history_stored_before_time_on_target_is_restored(hass, hass_stora
     assert monitor.time_on_target(ROOM) == TimeOnTarget()
 
 
+async def test_balance_read_before_the_restore_shows_the_restored_history(hass, hass_storage):
+    hass_storage["sat.room_balance.entry"] = {
+        "version": 1,
+        "key": "sat.room_balance.entry",
+        "data": {
+            "current_date": TODAY.isoformat(),
+            "days": [{"date": (TODAY - timedelta(days=age)).isoformat(), "room_id": ROOM, "cooling_time_constant": 40.0} for age in (1, 2, 3)],
+        },
+    }
+
+    monitor = _monitor()
+    assert monitor.balance(ROOM).cooling_days == 0
+
+    await monitor.async_added_to_hass(hass)
+
+    assert monitor.balance(ROOM).cooling_days == 3
+    assert monitor.balance(ROOM).heat_loss(10.0) == 0.25
+
+
 def test_heat_loss_follows_the_temperature_difference_with_outside():
     balance = RoomBalance(cooling_time_constant=50.0, cooling_days=COOLING_MINIMUM_DAYS)
 
