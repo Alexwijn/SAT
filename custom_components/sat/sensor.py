@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 from datetime import datetime
+from dataclasses import asdict
 from typing import Optional, Mapping, Any
 
 from homeassistant.components.sensor import RestoreSensor, SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import UnitOfPower, UnitOfSpeed, UnitOfTemperature, UnitOfVolume, UnitOfVolumeFlowRate, EntityCategory
+from homeassistant.const import PERCENTAGE, UnitOfPower, UnitOfSpeed, UnitOfTemperature, UnitOfVolume, UnitOfVolumeFlowRate, EntityCategory
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
@@ -21,11 +22,12 @@ from .demand_control import SatDemandControl
 from .entity import SatDemandControlEntity, SatEntity, SatHeatingControlEntity
 from .entry_data import SatConfig, SatMode, get_entry_data
 from .heating_control import SatHeatingControl
-from .heating_curve import RECOMMENDATION_MINIMUM_DAYS, RECOMMENDATION_MINIMUM_SAMPLES, RECOMMENDATION_WINDOW_SECONDS
+from .heating_curve import RECOMMENDATION_MINIMUM_DAYS, RECOMMENDATION_MINIMUM_SAMPLES, RECOMMENDATION_WINDOW_DAYS
 from .seasonal_curve import MINIMUM_DAYS as SEASONAL_MINIMUM_DAYS, MINIMUM_HOURS as SEASONAL_MINIMUM_HOURS
 from .helpers import float_value, timestamp
-from .room_balance import MAIN_ROOM_ID
-from .types import BoilerStatus, CycleClassification, HeatingCurveRecommendation, RoomBalanceStatus
+from .preheat import BAND_WIDTH_CELSIUS, PreheatEstimate, PreheatEvaluator
+from .room_balance import FALLING_SHORT_CELSIUS, MAIN_ROOM_ID
+from .types import BoilerStatus, CycleClassification, HeatingCurveRecommendation, RoomBalanceStatus, ValveControlMode
 
 ROOM_BALANCE_ISSUES: dict[RoomBalanceStatus, str] = {
     RoomBalanceStatus.ROOM_FAULT: "room_fault",
@@ -88,12 +90,23 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry, asyn
             SatPidSensor(entry_data.coordinator, entry_data.config, entry_data.heating_control, entry_data.demand_control),
             SatErrorValueSensor(entry_data.coordinator, entry_data.config, entry_data.heating_control, entry_data.demand_control),
             SatRoomBalanceSensor(entry_data.coordinator, entry_data.config, entry_data.heating_control, entry_data.demand_control, MAIN_ROOM_ID),
+            SatHeatLossSensor(entry_data.coordinator, entry_data.config, entry_data.heating_control, entry_data.demand_control, MAIN_ROOM_ID),
+            SatPreheatRateSensor(entry_data.coordinator, entry_data.config, entry_data.heating_control, entry_data.demand_control, MAIN_ROOM_ID),
+            SatTimeOnTargetSensor(entry_data.coordinator, entry_data.config, entry_data.heating_control, entry_data.demand_control, MAIN_ROOM_ID),
+            SatResidualHeatSensor(entry_data.coordinator, entry_data.config, entry_data.heating_control, entry_data.demand_control, MAIN_ROOM_ID),
             SatHeatingCurveSensor(entry_data.coordinator, entry_data.config, entry_data.heating_control, entry_data.demand_control),
         ])
 
     for entity_id in entry_data.config.rooms:
         sensors.append(SatPidSensor(entry_data.coordinator, entry_data.config, entry_data.heating_control, entry_data.demand_control, entity_id))
         sensors.append(SatRoomBalanceSensor(entry_data.coordinator, entry_data.config, entry_data.heating_control, entry_data.demand_control, entity_id))
+        sensors.append(SatHeatLossSensor(entry_data.coordinator, entry_data.config, entry_data.heating_control, entry_data.demand_control, entity_id))
+        sensors.append(SatPreheatRateSensor(entry_data.coordinator, entry_data.config, entry_data.heating_control, entry_data.demand_control, entity_id))
+        sensors.append(SatTimeOnTargetSensor(entry_data.coordinator, entry_data.config, entry_data.heating_control, entry_data.demand_control, entity_id))
+        sensors.append(SatResidualHeatSensor(entry_data.coordinator, entry_data.config, entry_data.heating_control, entry_data.demand_control, entity_id))
+
+    if entry_data.config.valve_control != ValveControlMode.OFF:
+        sensors.append(SatValveControlSensor(entry_data.coordinator, entry_data.config, entry_data.heating_control, entry_data.demand_control))
 
     if entry_data.coordinator.supports_relative_modulation_management:
         sensors.append(SatCurrentPowerSensor(entry_data.coordinator, entry_data.config, entry_data.heating_control))
@@ -514,6 +527,219 @@ class SatRoomBalanceSensor(SatDemandControlEntity, SensorEntity):
         return room_state.name
 
 
+class SatPreheatRateSensor(SatDemandControlEntity, SensorEntity):
+    _attr_icon = "mdi:home-clock"
+    _attr_native_unit_of_measurement = "°C/h"
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(
+            self,
+            coordinator: SatDataUpdateCoordinator,
+            config: SatConfig,
+            heating_control: SatHeatingControl,
+            demand_control: SatDemandControl,
+            area_id: str,
+    ):
+        super().__init__(coordinator, config, heating_control, demand_control)
+        self._area_id: str = area_id
+
+    @property
+    def name(self) -> str:
+        return "Preheat Rate" if self._area_id == MAIN_ROOM_ID else f"Preheat Rate ({self._area_id})"
+
+    @property
+    def native_value(self) -> Optional[float]:
+        if (rate := self._demand_control.preheat.rate(self._area_id, self._demand_control.current_outside_temperature)) is None:
+            return None
+
+        return round(rate.rate_per_hour, 2)
+
+    @property
+    def extra_state_attributes(self) -> Mapping[str, Any]:
+        episodes = self._demand_control.preheat.episodes(self._area_id)
+        estimate = self._demand_control.preheat.estimate(self._area_id, dt_util.now()) or PreheatEstimate()
+        start_time = estimate.started_at or estimate.start_time
+
+        return {
+            "episodes": len(episodes),
+            "preheating": estimate.started_at is not None,
+            "lead_minutes": estimate.lead_minutes,
+            "target_temperature": estimate.target_temperature,
+            "start_time": start_time.isoformat() if start_time is not None else None,
+            "ready_time": estimate.ready_time.isoformat() if estimate.ready_time is not None else None,
+            "bands": [
+                {"from": band, "to": band + BAND_WIDTH_CELSIUS, "episodes": rate.episodes, "rate_per_hour": rate.rate_per_hour}
+                for band, rate in PreheatEvaluator.bands(episodes).items()
+            ],
+        }
+
+    @property
+    def unique_id(self) -> str:
+        return f"{self._config.entry_id}-{self._area_id}-preheat-rate"
+
+
+class SatTimeOnTargetSensor(SatDemandControlEntity, SensorEntity):
+    _attr_icon = "mdi:target"
+    _attr_native_unit_of_measurement = PERCENTAGE
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(
+            self,
+            coordinator: SatDataUpdateCoordinator,
+            config: SatConfig,
+            heating_control: SatHeatingControl,
+            demand_control: SatDemandControl,
+            area_id: str,
+    ):
+        super().__init__(coordinator, config, heating_control, demand_control)
+        self._area_id: str = area_id
+
+    @property
+    def name(self) -> str:
+        return "Time On Target" if self._area_id == MAIN_ROOM_ID else f"Time On Target ({self._area_id})"
+
+    @property
+    def native_value(self) -> Optional[float]:
+        return self._demand_control.room_balance.time_on_target(self._area_id).percentage
+
+    @property
+    def extra_state_attributes(self) -> Mapping[str, Any]:
+        recent = self._demand_control.room_balance.time_on_target(self._area_id)
+
+        return {
+            "days": recent.days,
+            "hours": round(recent.hours, 1),
+            "tolerance": FALLING_SHORT_CELSIUS,
+            "today": self._demand_control.room_balance.time_on_target_today(self._area_id).percentage,
+        }
+
+    @property
+    def unique_id(self) -> str:
+        return f"{self._config.entry_id}-{self._area_id}-time-on-target"
+
+
+class SatHeatLossSensor(SatDemandControlEntity, SensorEntity):
+    _attr_icon = "mdi:home-thermometer-outline"
+    _attr_native_unit_of_measurement = "°C/h"
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(
+            self,
+            coordinator: SatDataUpdateCoordinator,
+            config: SatConfig,
+            heating_control: SatHeatingControl,
+            demand_control: SatDemandControl,
+            area_id: str,
+    ):
+        super().__init__(coordinator, config, heating_control, demand_control)
+        self._area_id: str = area_id
+
+    @property
+    def name(self) -> str:
+        return "Heat Loss" if self._area_id == MAIN_ROOM_ID else f"Heat Loss ({self._area_id})"
+
+    @property
+    def native_value(self) -> Optional[float]:
+        if (heat_loss := self._demand_control.room_balance.balance(self._area_id).heat_loss(self._temperature_difference())) is None:
+            return None
+
+        return round(heat_loss, 2)
+
+    @property
+    def extra_state_attributes(self) -> Mapping[str, Any]:
+        balance = self._demand_control.room_balance.balance(self._area_id)
+        difference = self._temperature_difference()
+
+        return {
+            "days": balance.cooling_days,
+            "temperature_difference": round(difference, 1) if difference is not None else None,
+            "time_constant_hours": round(balance.cooling_time_constant, 1) if balance.cooling_time_constant is not None else None,
+        }
+
+    @property
+    def unique_id(self) -> str:
+        return f"{self._config.entry_id}-{self._area_id}-heat-loss"
+
+    def _temperature_difference(self) -> Optional[float]:
+        temperature = self._demand_control.current_temperature
+
+        if self._area_id != MAIN_ROOM_ID:
+            temperature = area.current_temperature if (area := self._demand_control.areas.get(self._area_id)) is not None else None
+
+        if temperature is None or (outside_temperature := self._demand_control.current_outside_temperature) is None:
+            return None
+
+        return temperature - outside_temperature
+
+
+class SatResidualHeatSensor(SatDemandControlEntity, SensorEntity):
+    _attr_icon = "mdi:radiator"
+    _attr_native_unit_of_measurement = "°C"
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(
+            self,
+            coordinator: SatDataUpdateCoordinator,
+            config: SatConfig,
+            heating_control: SatHeatingControl,
+            demand_control: SatDemandControl,
+            area_id: str,
+    ):
+        super().__init__(coordinator, config, heating_control, demand_control)
+        self._area_id: str = area_id
+
+    @property
+    def name(self) -> str:
+        return "Residual Heat" if self._area_id == MAIN_ROOM_ID else f"Residual Heat ({self._area_id})"
+
+    @property
+    def native_value(self) -> Optional[float]:
+        return self._demand_control.residual_heat.learned(self._area_id).rise
+
+    @property
+    def extra_state_attributes(self) -> Mapping[str, Any]:
+        learned = self._demand_control.residual_heat.learned(self._area_id)
+
+        return {
+            "offset": learned.offset,
+            "minutes": learned.minutes,
+            "episodes": learned.episodes,
+            "compensating": self._demand_control.residual_heat.offset(self._area_id) > 0,
+        }
+
+    @property
+    def unique_id(self) -> str:
+        return f"{self._config.entry_id}-{self._area_id}-residual-heat"
+
+
+class SatValveControlSensor(SatDemandControlEntity, SensorEntity):
+    _attr_icon = "mdi:pipe-valve"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    @property
+    def name(self) -> str:
+        return "Valve Control"
+
+    @property
+    def native_value(self) -> int:
+        return len(self._demand_control.valves.statuses)
+
+    @property
+    def extra_state_attributes(self) -> Mapping[str, Any]:
+        return {
+            "mode": self._demand_control.valves.mode,
+            "valves": [asdict(status) for status in self._demand_control.valves.statuses],
+        }
+
+    @property
+    def unique_id(self) -> str:
+        return f"{self._config.entry_id}-valve-control"
+
+
 class SatCurrentPowerSensor(SatEntity, SensorEntity):
     _attr_state_class = SensorStateClass.MEASUREMENT
 
@@ -726,13 +952,15 @@ class SatHeatingCurveRecommendationSensor(SatDemandControlEntity, SensorEntity):
         return {
             "confidence": advice.confidence.value if advice.confidence is not None else None,
 
-            "window_days": RECOMMENDATION_WINDOW_SECONDS // (24 * 60 * 60),
+            "window_days": RECOMMENDATION_WINDOW_DAYS,
             "minimum_days": RECOMMENDATION_MINIMUM_DAYS,
             "minimum_samples": RECOMMENDATION_MINIMUM_SAMPLES,
 
             "sample_days": advice.sample_days,
             "sample_count": advice.sample_count,
             "median_flow_correction": advice.median_correction,
+            "median_raw_flow_correction": advice.median_raw_correction,
+            "night_class_biases": dict(advice.night_class_biases),
 
             "current_coefficient": self._config.pid.heating_curve_coefficient,
             "estimated_coefficient": advice.estimated_coefficient,
@@ -743,6 +971,8 @@ class SatHeatingCurveRecommendationSensor(SatDemandControlEntity, SensorEntity):
             "wind_days": wind_sensitivity.day_count,
             "wind_spread": wind_sensitivity.wind_spread,
             "calm_coefficient": wind_sensitivity.calm_coefficient,
+            "typical_wind_speed": wind_sensitivity.typical_wind_speed,
+            "typical_coefficient": wind_sensitivity.typical_coefficient,
             "wind_sensitivity_percent_per_10_kmh": wind_sensitivity.percent_per_10_kmh,
 
             "recent_mean_error": recent.mean_error,

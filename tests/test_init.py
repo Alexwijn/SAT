@@ -1,18 +1,22 @@
 """Test setup process."""
 
+import json
+import sys
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 from homeassistant.components.switch import DOMAIN as SWITCH_DOMAIN
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import EVENT_HOMEASSISTANT_STOP
+from homeassistant.const import EVENT_HOMEASSISTANT_STOP, __version__ as HOME_ASSISTANT_VERSION
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from sentry_sdk import get_client, get_global_scope
 
 from custom_components.sat import async_reload_entry, async_remove_entry, async_unload_entry, initialize_sentry
-from custom_components.sat.const import CONF_DEVICE, CONF_ROOMS, CONF_TARGET_TEMPERATURE_STEP, DOMAIN
+from custom_components.sat.const import CONF_DEVICE, CONF_ERROR_MONITORING, CONF_ROOMS, CONF_TARGET_TEMPERATURE_STEP, DOMAIN
+from custom_components.sat.helpers import convert_time_str_to_seconds
 from tests.const import DEFAULT_USER_DATA
 
 
@@ -229,7 +233,57 @@ def test_sentry_client_is_bound_to_the_global_scope(monkeypatch):
     monkeypatch.setattr("custom_components.sat.Client", Mock(return_value=client))
 
     try:
-        assert initialize_sentry() is client
+        assert initialize_sentry("sat@1.2.3") is client
         assert get_client() is client
     finally:
         get_global_scope().set_client(None)
+
+
+def _sentry_options(monkeypatch) -> dict:
+    factory = Mock()
+    monkeypatch.setattr("custom_components.sat.Client", factory)
+
+    try:
+        initialize_sentry("sat@1.2.3")
+    finally:
+        get_global_scope().set_client(None)
+
+    return factory.call_args.kwargs
+
+
+def test_sentry_client_reports_the_release(monkeypatch):
+    assert _sentry_options(monkeypatch)["release"] == "sat@1.2.3"
+
+
+def test_sentry_events_from_sat_carry_the_home_assistant_version(monkeypatch):
+    before_send = _sentry_options(monkeypatch)["before_send"]
+
+    try:
+        convert_time_str_to_seconds("not a time")
+    except Exception:
+        event = before_send({}, {"exc_info": sys.exc_info()})
+
+    assert event == {"tags": {"home_assistant": HOME_ASSISTANT_VERSION}}
+
+
+def test_sentry_events_from_elsewhere_are_dropped(monkeypatch):
+    before_send = _sentry_options(monkeypatch)["before_send"]
+
+    try:
+        raise ValueError("not from SAT")
+    except ValueError:
+        event = before_send({}, {"exc_info": sys.exc_info()})
+
+    assert event is None
+
+
+async def test_setup_reports_the_manifest_version_as_the_release(hass, monkeypatch):
+    initialize = Mock(return_value=Mock())
+    monkeypatch.setattr("custom_components.sat.initialize_sentry", initialize)
+    manifest = json.loads((Path(__file__).parent.parent / "custom_components" / "sat" / "manifest.json").read_text())
+
+    sat_entry = MockConfigEntry(domain=DOMAIN, data=DEFAULT_USER_DATA, options={CONF_ERROR_MONITORING: True})
+    await hass.config_entries.async_add(sat_entry)
+    await hass.async_block_till_done()
+
+    initialize.assert_called_once_with(f"sat@{manifest['version']}")

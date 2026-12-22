@@ -11,14 +11,16 @@ from .const import (
     SOLAR_GAIN_RISE_WINDOW_SECONDS,
 )
 from .entry_data import SolarGainConfig
+from .warm_up import WARM_UP_MINIMUM_ERROR_CELSIUS
 
 
 @dataclass(frozen=True)
 class SolarGainSample:
-    """Single indoor temperature sample used to derive rise rate."""
+    """Indoor temperature at a moment, with how far it was below its target."""
 
     temperature: float
     timestamp: float
+    shortfall: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -93,10 +95,14 @@ class SolarGainController:
         if rise_per_hour < self._config.minimum_rise_per_hour:
             return False
 
-        if not signals.valves_open:
+        if not signals.valves_open or self._rise_covers_warm_up():
             return False
 
         return self._boiler_output_is_low(signals.flame_active, signals.relative_modulation)
+
+    def _rise_covers_warm_up(self) -> bool:
+        """Return whether the room was still warming up to its target while the rise was measured."""
+        return any(sample.shortfall > WARM_UP_MINIMUM_ERROR_CELSIUS for sample in self._samples)
 
     @staticmethod
     def _boiler_output_is_low(flame_active: bool, relative_modulation: Optional[float]) -> bool:

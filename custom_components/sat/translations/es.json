@@ -7,7 +7,9 @@
     "error": {
       "invalid_device": "Este es un dispositivo inválido.",
       "connection": "No se puede conectar a la puerta de enlace.",
-      "rooms_required": "Sin sensor interior se requiere al menos una habitación, ya que las habitaciones son entonces la única fuente de demanda de calefacción."
+      "rooms_required": "Sin sensor interior se requiere al menos una habitación, ya que las habitaciones son entonces la única fuente de demanda de calefacción.",
+      "heater_or_setpoint_required": "Seleccione una entidad de calefacción, una entidad de punto de ajuste o ambas.",
+      "required_with_setpoint": "Obligatorio cuando se selecciona una entidad de punto de ajuste."
     },
     "step": {
       "areas": {
@@ -33,9 +35,11 @@
       },
       "heating_system": {
         "data": {
+          "heat_source": "Fuente de Calor",
           "heating_system": "Sistema"
         },
         "data_description": {
+          "heat_source": "Elija qué produce el calor. Una bomba de calor recibe tiempos mínimos de funcionamiento más largos y menos ciclos por hora.",
           "heating_system": "Seleccione el sistema que coincida con sus emisores de calor."
         },
         "description": "Seleccionar el tipo correcto de sistema de calefacción es importante para que SAT controle la temperatura de manera precisa y optimice el rendimiento. Elija la opción que coincida con su configuración para asegurar una regulación adecuada de la temperatura en todo su hogar.",
@@ -164,6 +168,46 @@
         "description": "Elija la entidad de control y establezca la temperatura. Para calderas de agua caliente, use la temperatura de la caldera; para calefacción eléctrica, use 100.",
         "title": "Termostato PID con Modulación de Ancho de Pulso (ON/OFF)"
       },
+      "entities": {
+        "data": {
+          "name": "Nombre",
+          "heater_entity_id": "Entidad de Calefacción",
+          "setpoint_entity_id": "Entidad de Punto de Ajuste",
+          "flame_entity_id": "Entidad de Llama",
+          "flow_temperature_entity_id": "Entidad de Temperatura de Impulsión",
+          "return_temperature_entity_id": "Entidad de Temperatura de Retorno",
+          "relative_modulation_entity_id": "Entidad de Modulación Relativa",
+          "maximum_relative_modulation_entity_id": "Entidad de Modulación Relativa Máxima",
+          "maximum_setpoint_entity_id": "Entidad de Punto de Ajuste Máximo",
+          "pressure_entity_id": "Entidad de Presión",
+          "hot_water_active_entity_id": "Entidad de Agua Caliente Activa",
+          "hot_water_enabled_entity_id": "Entidad de Agua Caliente Habilitada",
+          "hot_water_setpoint_entity_id": "Entidad de Punto de Ajuste de Agua Caliente",
+          "fault_entity_id": "Entidad de Avería",
+          "fault_code_entity_id": "Entidad de Código de Avería",
+          "minimum_setpoint": "Ajuste de Temperatura"
+        },
+        "data_description": {
+          "name": "Nombre visible en Home Assistant.",
+          "heater_entity_id": "Interruptor, válvula o input_boolean que enciende y apaga la calefacción central. Sin esta entidad, la calefacción se apaga bajando el punto de ajuste a su mínimo.",
+          "setpoint_entity_id": "Entidad number que fija la temperatura de impulsión a la que calienta la caldera.",
+          "flame_entity_id": "Sensor binario que está activo mientras el quemador o el compresor funciona. Obligatorio con una entidad de punto de ajuste.",
+          "flow_temperature_entity_id": "Sensor con la temperatura del agua que sale de la caldera. Obligatorio con una entidad de punto de ajuste.",
+          "return_temperature_entity_id": "Sensor con la temperatura del agua que vuelve a la caldera.",
+          "relative_modulation_entity_id": "Sensor con el nivel de modulación actual en porcentaje.",
+          "maximum_relative_modulation_entity_id": "Entidad number que limita el nivel de modulación en porcentaje.",
+          "maximum_setpoint_entity_id": "Entidad number que limita la temperatura de impulsión en la propia caldera.",
+          "pressure_entity_id": "Sensor con la presión de agua del sistema de calefacción.",
+          "hot_water_active_entity_id": "Sensor binario que está activo mientras la caldera calienta agua caliente sanitaria.",
+          "hot_water_enabled_entity_id": "Interruptor o input_boolean que permite a la caldera calentar agua caliente sanitaria.",
+          "hot_water_setpoint_entity_id": "Entidad number que fija la temperatura del agua caliente sanitaria.",
+          "fault_entity_id": "Sensor binario que está activo mientras la caldera indica una avería.",
+          "fault_code_entity_id": "Sensor con el código de avería que indica la caldera.",
+          "minimum_setpoint": "Solo se usa sin entidad de punto de ajuste: la temperatura de caldera para sistemas de agua caliente; use 100 para calefacción eléctrica."
+        },
+        "description": "Asigne las entidades de una integración existente (por ejemplo ebusd, Modbus o una integración del fabricante) a lo que SAT lee y controla. Con solo una entidad de calefacción, SAT enciende y apaga la calefacción; con una entidad de punto de ajuste, SAT regula la temperatura de impulsión. Todo lo demás es opcional y activa la función correspondiente.",
+        "title": "Caldera mediante entidades de Home Assistant"
+      },
       "user": {
         "description": "SAT es un termostato inteligente capaz de autoajustarse para optimizar el control de temperatura. Seleccione el modo que se ajuste a su sistema de calefacción.",
         "menu_options": {
@@ -171,7 +215,8 @@
           "serial": "Puerta de enlace serial (p. ej., OpenTherm)",
           "esphome": "ESPHome (Servicios y sensores del sistema)",
           "simulator": "Puerta de enlace simulada (Solo para desarrolladores)",
-          "switch": "Termostato PID (Modo Modulación de Ancho de Pulso Encendido/Apagado)"
+          "switch": "Termostato PID (Modo Modulación de Ancho de Pulso Encendido/Apagado)",
+          "entities": "Entidades de Home Assistant (cualquier integración de caldera)"
         },
         "title": "Smart Autotune Thermostat (SAT)"
       },
@@ -199,6 +244,8 @@
           "maximum_boiler_pressure": "Presión máxima de la caldera",
           "maximum_pressure_drop_rate": "Caída de presión máxima por hora",
           "pressure_max_value_age": "Edad máxima del valor de presión",
+          "residual_heat_compensation": "Compensación del calor residual",
+          "valve_control": "Control de válvulas",
           "simulation": "Simulación",
           "solar_gain_compensation": "Compensación de ganancia solar",
           "solar_gain_freeze_integral": "Congelar integral durante ganancia solar",
@@ -215,6 +262,7 @@
           "maximum_consumption": "Consumo de gas a la modulación máxima, usado para estimar el consumo.",
           "maximum_relative_modulation": "Limita el porcentaje de modulación de la caldera (0–100) para restringir la potencia máxima.",
           "minimum_consumption": "Consumo de gas a la modulación mínima, usado para estimar el consumo.",
+          "residual_heat_compensation": "Mientras una habitación se calienta hacia un objetivo más alto, reducir antes la calefacción, tanto como la habitación suele seguir calentándose después, para que alcance su objetivo sin superarlo.",
           "solar_gain_compensation": "Reduce la calefacción solicitada cuando la temperatura interior sube rápidamente por probable radiación solar.",
           "solar_gain_freeze_integral": "Evita la acumulación del término integral mientras la compensación de ganancia solar está activa.",
           "solar_gain_min_elevation": "Elevación solar mínima (grados) necesaria antes de que pueda activarse la detección de ganancia solar.",
@@ -244,6 +292,7 @@
           "maximum_setpoint": "Punto de Ajuste Máximo",
           "proportional": "Proporcional (kP)",
           "window_sensors": "Sensores de Contacto",
+          "window_drop_detection": "Detectar ventanas abiertas por caídas de temperatura",
           "heating_mode": "Modo de calefacción"
         },
         "data_description": {
@@ -252,7 +301,8 @@
           "integral": "El término integral (kI) en el controlador PID, responsable de reducir el error en estado estacionario.",
           "maximum_setpoint": "La temperatura óptima para una operación eficiente de la caldera.",
           "proportional": "El término proporcional (kP) en el controlador PID, responsable de la respuesta inmediata a errores.",
-          "window_sensors": "Sensores de Contacto que activan el sistema cuando una ventana o puerta está abierta durante un período."
+          "window_sensors": "Sensores de Contacto que activan el sistema cuando una ventana o puerta está abierta durante un período.",
+          "window_drop_detection": "Considera que hay una ventana abierta cuando la temperatura de una habitación baja 0,5 °C en 10 minutos mientras está por debajo de su objetivo. La habitación deja de pedir calor hasta que vuelve a subir 0,2 °C, o durante 30 minutos como máximo. Funciona mejor con un sensor de ambiente alejado del radiador."
         },
         "description": "Ajustes clave de control térmico (límites, curva de calefacción, sensores).",
         "title": "General"
@@ -263,7 +313,8 @@
           "general": "General",
           "presets": "Pre ajustes",
           "system_configuration": "Configuración del Sistema",
-          "room_presets": "Preajustes por habitación"
+          "room_presets": "Preajustes por habitación",
+          "room_sensors": "Sensores de habitación"
         }
       },
       "presets": {
@@ -326,6 +377,10 @@
           "fixed": "Los preajustes nunca cambian la temperatura objetivo de esta habitación.",
           "own": "Solo los preajustes marcados usan la temperatura indicada abajo; los demás siguen el preajuste de la casa."
         }
+      },
+      "room_sensors": {
+        "title": "Sensores de habitación",
+        "description": "Elige el sensor de temperatura de cada habitación y radiador. La temperatura de la habitación se lee entonces de ese sensor y ya no de la entidad climate, y el control de válvulas la envía a la válvula. Deja una habitación vacía para seguir usando su entidad climate."
       }
     }
   },
@@ -373,6 +428,18 @@
     "room_fault": {
       "title": "{room} informa de un problema de válvula",
       "description": "El dispositivo de {room} de {name} informa de una alarma de válvula. Compruebe su instalación, su calibración y el enlace con cualquier sensor de temperatura externo."
+    },
+    "room_not_warming": {
+      "title": "{room} no se calienta",
+      "description": "{room} de {name} ha permanecido más de 1 °C por debajo de su objetivo durante dos horas de calefacción sin calentarse. Comprueba si el radiador se calienta, si su válvula está atascada o sus pilas agotadas, si hay aire en el radiador y si la caldera enciende."
+    },
+    "room_unwanted_heat": {
+      "title": "{room} sigue calentándose por encima de su objetivo",
+      "description": "{room} de {name} está más de 1 °C por encima de su objetivo y sigue calentándose mientras la caldera calienta otras habitaciones. Puede que la válvula del radiador esté atascada en posición abierta o no cierre del todo. Otra fuente de calor en la habitación tiene el mismo efecto."
+    },
+    "valve_not_calibrated": {
+      "title": "La válvula de {room} no está calibrada",
+      "description": "La válvula de radiador de {room} de {name} informa de que no está calibrada, por lo que puede no abrirse o cerrarse del todo. Inicia la calibración en la válvula o desde la página del dispositivo. Este aviso desaparece solo en cuanto la válvula informa de que está calibrada."
     },
     "control_loop_stalled": {
       "title": "El control de calefacción no responde",
@@ -431,6 +498,14 @@
         "sleep": "Dormir",
         "away": "Ausente",
         "activity": "Actividad"
+      }
+    },
+    "valve_control": {
+      "options": {
+        "off": "Desactivado",
+        "temperature": "Enviar la temperatura de la habitación",
+        "steering": "Enviar la temperatura de la habitación y cerrar antes",
+        "opening": "Fijar la apertura de la válvula donde sea posible"
       }
     }
   }

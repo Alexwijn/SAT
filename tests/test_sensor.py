@@ -311,6 +311,8 @@ async def test_heating_curve_recommendation_shows_the_wind_sensitivity(hass, cli
     attributes = hass.states.get(entity_id).attributes
     assert attributes["wind_days"] == 8
     assert attributes["calm_coefficient"] == pytest.approx(2.3, abs=0.01)
+    assert attributes["typical_wind_speed"] == 24.0
+    assert attributes["typical_coefficient"] == pytest.approx(2.58, abs=0.01)
     assert attributes["wind_sensitivity_percent_per_10_kmh"] == pytest.approx(5.0, abs=0.1)
 
 

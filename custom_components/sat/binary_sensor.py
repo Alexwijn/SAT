@@ -21,6 +21,7 @@ from .coordinator.serial import binary_sensor as serial_binary_sensor
 from .entity import SatDemandControlEntity, SatEntity, SatHeatingControlEntity
 from .entry_data import SatConfig, SatMode, get_entry_data
 from .helpers import float_value, seconds_since, timestamp
+from .room_balance import MAIN_ROOM_ID
 from .types import BoilerStatus, CycleClassification
 
 PRESSURE_EMA_ALPHA = 0.05
@@ -61,6 +62,10 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry, asyn
 
     if len(entry_data.config.window_sensors) > 0:
         sensors.append(SatWindowSensor(entry_data.coordinator, entry_data.config, entry_data.heating_control))
+
+    if entry_data.config.window_drop_detection:
+        for room_id in ([] if entry_data.config.rooms_only else [MAIN_ROOM_ID]) + entry_data.config.rooms:
+            sensors.append(SatOpenWindowSensor(entry_data.coordinator, entry_data.config, entry_data.heating_control, entry_data.demand_control, room_id))
 
     if entry_data.coordinator.supports_setpoint_management:
         sensors.append(SatControlSetpointSyncSensor(entry_data.coordinator, entry_data.config, entry_data.heating_control))
@@ -628,6 +633,27 @@ class SatCycleHealthSensor(SatHeatingControlEntity, BinarySensorEntity):
     def unique_id(self) -> str:
         """Return a unique ID to use for this entity."""
         return f"{self._config.entry_id}-cycle-health"
+
+
+class SatOpenWindowSensor(SatDemandControlEntity, BinarySensorEntity):
+    _attr_device_class = BinarySensorDeviceClass.WINDOW
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, coordinator, config: SatConfig, heating_control: SatHeatingControl, demand_control: SatDemandControl, area_id: str):
+        super().__init__(coordinator, config, heating_control, demand_control)
+        self._area_id: str = area_id
+
+    @property
+    def name(self) -> str:
+        return "Open Window" if self._area_id == MAIN_ROOM_ID else f"Open Window ({self._area_id})"
+
+    @property
+    def is_on(self) -> bool:
+        return self._demand_control.window_drop.is_open(self._area_id)
+
+    @property
+    def unique_id(self) -> str:
+        return f"{self._config.entry_id}-{self._area_id}-open-window"
 
 
 class SatWindowSensor(SatEntity, BinarySensorGroup):

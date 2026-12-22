@@ -119,6 +119,20 @@ class HeatingBlock(StrEnum):
     VALVES_CLOSED = "valves_closed"
 
 
+class ValveControlMode(StrEnum):
+    """How far the recognised radiator valves are commanded."""
+    OFF = "off"
+    OPENING = "opening"
+    STEERING = "steering"
+    TEMPERATURE = "temperature"
+
+
+class HeatingFailure(StrEnum):
+    """How the heating of a room fails."""
+    NOT_WARMING = "room_not_warming"
+    UNWANTED_HEAT = "room_unwanted_heat"
+
+
 class FailSafePhase(StrEnum):
     """What SAT does with the boiler while a signal is missing."""
     CONTROLLING = "controlling"
@@ -147,6 +161,13 @@ class HeatingCurveConfidence(str, Enum):
     HIGH = "high"
 
 
+class NightWind(StrEnum):
+    """Wind band of a night class."""
+    CALM = "calm"
+    BREEZY = "breezy"
+    STORM = "storm"
+
+
 class RelativeModulationState(str, Enum):
     """Relative modulation mode/state used for control decisions."""
     OFF = "off"
@@ -155,15 +176,45 @@ class RelativeModulationState(str, Enum):
     HOT_WATER = "hot_water"
 
 
+class HeatSource(StrEnum):
+    """What produces the heat."""
+    BOILER = "boiler"
+    HEAT_PUMP = "heat_pump"
+
+    @property
+    def minimum_on_time_seconds(self) -> int:
+        """Return the shortest run a duty cycle may ask for."""
+        return 600 if self == HeatSource.HEAT_PUMP else 180
+
+    @property
+    def maximum_cycles_per_hour(self) -> int:
+        """Return the most cycles an hour that leave room for the minimum on and off time."""
+        return 3600 // (2 * self.minimum_on_time_seconds)
+
+    @property
+    def highest_cycles_per_hour_choice(self) -> int:
+        """Return the highest cycles per hour setting that is offered."""
+        return min(4, self.maximum_cycles_per_hour)
+
+
 class HeatingSystem(StrEnum):
     UNKNOWN = "unknown"
-    HEAT_PUMP = "heat_pump"
     RADIATORS = "radiators"
     UNDERFLOOR = "underfloor"
 
     @property
     def base_offset(self) -> float:
         return 20 if self == HeatingSystem.UNDERFLOOR else 27.2
+
+    @property
+    def maximum_setpoint(self) -> float:
+        """Return the highest flow temperature that can be configured."""
+        return 55 if self == HeatingSystem.UNDERFLOOR else 100
+
+    @property
+    def cycles_per_hour_choices(self) -> int:
+        """Return how many cycles per hour settings are offered."""
+        return 3 if self == HeatingSystem.UNDERFLOOR else 2
 
 
 class HeatingMode(StrEnum):

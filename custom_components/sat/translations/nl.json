@@ -7,7 +7,9 @@
     "error": {
       "invalid_device": "Dit is een ongeldig apparaat.",
       "connection": "Kan geen verbinding maken met de gateway.",
-      "rooms_required": "Zonder binnensensor is minimaal één kamer vereist, omdat de kamers dan de enige bron van warmtevraag zijn."
+      "rooms_required": "Zonder binnensensor is minimaal één kamer vereist, omdat de kamers dan de enige bron van warmtevraag zijn.",
+      "heater_or_setpoint_required": "Kies een verwarmingsentiteit, een setpoint-entiteit of beide.",
+      "required_with_setpoint": "Vereist wanneer een setpoint-entiteit is gekozen."
     },
     "step": {
       "areas": {
@@ -33,9 +35,11 @@
       },
       "heating_system": {
         "data": {
+          "heat_source": "Warmtebron",
           "heating_system": "Systeem"
         },
         "data_description": {
+          "heat_source": "Kies wat de warmte opwekt. Een warmtepomp krijgt langere minimale looptijden en minder cycli per uur.",
           "heating_system": "Kies het systeem dat past bij uw warmteafgiftes."
         },
         "description": "Het kiezen van het juiste type verwarmingssysteem is belangrijk voor SAT om de temperatuur nauwkeurig te regelen en prestaties te optimaliseren. Kies de optie die overeenkomt met uw opstelling om een correcte temperatuurregeling in uw huis te verzekeren.",
@@ -164,6 +168,46 @@
         "description": "Kies de besturingsentiteit en stel de temperatuur in. Voor warmwaterketels gebruik je de keteltemperatuur; voor elektrische verwarming 100.",
         "title": "PID Thermostaat met Pulsbreedtemodulatie (AAN/UIT)"
       },
+      "entities": {
+        "data": {
+          "name": "Naam",
+          "heater_entity_id": "Verwarmingsentiteit",
+          "setpoint_entity_id": "Setpoint-entiteit",
+          "flame_entity_id": "Vlamentiteit",
+          "flow_temperature_entity_id": "Entiteit aanvoertemperatuur",
+          "return_temperature_entity_id": "Entiteit retourtemperatuur",
+          "relative_modulation_entity_id": "Entiteit relatieve modulatie",
+          "maximum_relative_modulation_entity_id": "Entiteit maximale relatieve modulatie",
+          "maximum_setpoint_entity_id": "Entiteit maximaal setpoint",
+          "pressure_entity_id": "Drukentiteit",
+          "hot_water_active_entity_id": "Entiteit warm water actief",
+          "hot_water_enabled_entity_id": "Entiteit warm water ingeschakeld",
+          "hot_water_setpoint_entity_id": "Entiteit setpoint warm water",
+          "fault_entity_id": "Storingsentiteit",
+          "fault_code_entity_id": "Entiteit storingscode",
+          "minimum_setpoint": "Temperatuurinstelling"
+        },
+        "data_description": {
+          "name": "Weergavenaam in Home Assistant.",
+          "heater_entity_id": "Schakelaar, klep of input_boolean die de centrale verwarming aan- en uitzet. Zonder deze entiteit wordt de verwarming uitgezet door het setpoint naar het minimum te verlagen.",
+          "setpoint_entity_id": "Number-entiteit die de aanvoertemperatuur instelt waarnaar de ketel stookt.",
+          "flame_entity_id": "Binaire sensor die aan is zolang de brander of compressor draait. Vereist bij een setpoint-entiteit.",
+          "flow_temperature_entity_id": "Sensor met de temperatuur van het water dat de ketel verlaat. Vereist bij een setpoint-entiteit.",
+          "return_temperature_entity_id": "Sensor met de temperatuur van het water dat naar de ketel terugkeert.",
+          "relative_modulation_entity_id": "Sensor met het huidige modulatieniveau in procenten.",
+          "maximum_relative_modulation_entity_id": "Number-entiteit die het modulatieniveau in procenten begrenst.",
+          "maximum_setpoint_entity_id": "Number-entiteit die de aanvoertemperatuur op de ketel zelf begrenst.",
+          "pressure_entity_id": "Sensor met de waterdruk van het verwarmingssysteem.",
+          "hot_water_active_entity_id": "Binaire sensor die aan is zolang de ketel tapwater verwarmt.",
+          "hot_water_enabled_entity_id": "Schakelaar of input_boolean die de ketel toestaat tapwater te verwarmen.",
+          "hot_water_setpoint_entity_id": "Number-entiteit die de tapwatertemperatuur instelt.",
+          "fault_entity_id": "Binaire sensor die aan is zolang de ketel een storing meldt.",
+          "fault_code_entity_id": "Sensor met de storingscode die de ketel meldt.",
+          "minimum_setpoint": "Alleen gebruikt zonder setpoint-entiteit: de keteltemperatuur voor warmwatersystemen; gebruik 100 voor elektrische verwarming."
+        },
+        "description": "Koppel de entiteiten van een bestaande integratie (bijvoorbeeld ebusd, Modbus of een integratie van de fabrikant) aan wat SAT uitleest en aanstuurt. Met alleen een verwarmingsentiteit schakelt SAT de verwarming aan en uit; met een setpoint-entiteit regelt SAT de aanvoertemperatuur. Al het andere is optioneel en schakelt de bijbehorende functie in.",
+        "title": "Ketel via Home Assistant-entiteiten"
+      },
       "user": {
         "description": "SAT is een slimme thermostaat die zichzelf kan optimaliseren om de temperatuurregeling te verbeteren. Kies de modus die past bij uw verwarmingssysteem.",
         "menu_options": {
@@ -171,7 +215,8 @@
           "serial": "Seriële Gateway (bijv. OpenTherm)",
           "esphome": "ESPHome (Systeemservices en sensoren)",
           "simulator": "Gesimuleerde Gateway (Alleen voor ontwikkelaars)",
-          "switch": "PID-Thermostaat (Pulsbreedtemodulatie Aan/Uit-modus)"
+          "switch": "PID-Thermostaat (Pulsbreedtemodulatie Aan/Uit-modus)",
+          "entities": "Home Assistant-entiteiten (elke ketelintegratie)"
         },
         "title": "Smart Autotune Thermostat (SAT)"
       },
@@ -199,6 +244,8 @@
           "maximum_boiler_pressure": "Maximale keteldruk",
           "maximum_pressure_drop_rate": "Maximale drukdaling per uur",
           "pressure_max_value_age": "Maximale leeftijd van de drukwaarde",
+          "residual_heat_compensation": "Restwarmtecompensatie",
+          "valve_control": "Kraanregeling",
           "simulation": "Simulatie",
           "solar_gain_compensation": "Compensatie voor zonnewinst",
           "solar_gain_freeze_integral": "Integraal bevriezen bij zonnewinst",
@@ -215,6 +262,7 @@
           "maximum_consumption": "Gasverbruik bij maximale modulatie, gebruikt voor verbruiksschatting.",
           "maximum_relative_modulation": "Begrenst het modulatiepercentage van de ketel (0–100) om de maximale output te beperken.",
           "minimum_consumption": "Gasverbruik bij minimale modulatie, gebruikt voor verbruiksschatting.",
+          "residual_heat_compensation": "Laat tijdens het opwarmen naar een hogere doeltemperatuur eerder los, zoveel als de kamer daarna uit zichzelf nog opwarmt, zodat hij op de doeltemperatuur uitkomt in plaats van erboven.",
           "solar_gain_compensation": "Verlaagt de gevraagde warmte wanneer de binnentemperatuur snel stijgt door waarschijnlijk zonlicht.",
           "solar_gain_freeze_integral": "Voorkomt integraal-opbouw terwijl de zonnewinstcompensatie actief is.",
           "solar_gain_min_elevation": "Minimale zonshoogte (graden) voordat zonnewinstdetectie kan activeren.",
@@ -244,6 +292,7 @@
           "maximum_setpoint": "Maximaal Setpoint",
           "proportional": "Proportioneel (kP)",
           "window_sensors": "Contact Sensoren",
+          "window_drop_detection": "Open ramen herkennen aan temperatuurdalingen",
           "heating_mode": "Verwarmingsmodus"
         },
         "data_description": {
@@ -252,7 +301,8 @@
           "integral": "De integraalterm (kI) in de PID-regelaar, verantwoordelijk voor het verminderen van de blijvende fout.",
           "maximum_setpoint": "De optimale temperatuur voor efficiënte werking van de ketel.",
           "proportional": "De proportionele term (kP) in de PID-regelaar, verantwoordelijk voor de directe reactie op fouten.",
-          "window_sensors": "Contact Sensoren die het systeem activeren wanneer een raam of deur voor een periode geopend is."
+          "window_sensors": "Contact Sensoren die het systeem activeren wanneer een raam of deur voor een periode geopend is.",
+          "window_drop_detection": "Beschouw een raam als open wanneer de temperatuur van een ruimte binnen 10 minuten 0,5 °C daalt terwijl die onder de doeltemperatuur ligt. De ruimte vraagt geen warmte meer tot ze weer 0,2 °C is opgewarmd, of maximaal 30 minuten. Werkt het best met een ruimtesensor die niet bij de radiator hangt."
         },
         "description": "Kerninstellingen voor verwarming (limieten, verwarmingscurve, sensoren).",
         "title": "Algemeen"
@@ -263,7 +313,8 @@
           "general": "Algemeen",
           "presets": "Voorinstellingen",
           "system_configuration": "Systeemconfiguratie",
-          "room_presets": "Kamervoorinstellingen"
+          "room_presets": "Kamervoorinstellingen",
+          "room_sensors": "Ruimtesensoren"
         }
       },
       "presets": {
@@ -326,6 +377,10 @@
           "fixed": "Voorinstellingen veranderen de doeltemperatuur van deze kamer nooit.",
           "own": "Alleen de aangevinkte voorinstellingen gebruiken de hieronder ingestelde temperatuur; de andere volgen de voorinstelling van het huis."
         }
+      },
+      "room_sensors": {
+        "title": "Ruimtesensoren",
+        "description": "Kies de temperatuursensor van elke ruimte en radiator. De ruimtetemperatuur wordt dan van die sensor gelezen en niet meer van de climate-entiteit, en de kraanregeling stuurt die naar de kraan. Laat een ruimte leeg om de climate-entiteit te blijven gebruiken."
       }
     }
   },
@@ -373,6 +428,18 @@
     "room_fault": {
       "title": "{room} meldt een klepprobleem",
       "description": "Het apparaat in {room} van {name} meldt een klepalarm. Controleer de installatie, de kalibratie en een eventuele koppeling met een externe temperatuursensor."
+    },
+    "room_not_warming": {
+      "title": "{room} warmt niet op",
+      "description": "{room} van {name} is twee uur stoken lang meer dan 1 °C onder de doeltemperatuur gebleven zonder op te warmen. Controleer of de radiator warm wordt, of de kraan vastzit of de batterijen leeg zijn, of er lucht in de radiator zit en of de ketel aanslaat."
+    },
+    "room_unwanted_heat": {
+      "title": "{room} blijft opwarmen boven de doeltemperatuur",
+      "description": "{room} van {name} is meer dan 1 °C warmer dan de doeltemperatuur en warmt nog steeds op terwijl de ketel voor andere ruimtes stookt. De radiatorkraan zit mogelijk vast in open stand of sluit niet volledig. Een andere warmtebron in de ruimte heeft hetzelfde effect."
+    },
+    "valve_not_calibrated": {
+      "title": "De kraan van {room} is niet gekalibreerd",
+      "description": "De radiatorkraan van {room} van {name} meldt dat hij niet is gekalibreerd en gaat daardoor mogelijk niet volledig open of dicht. Start de kalibratie op de kraan zelf of vanaf de apparaatpagina. Dit verdwijnt vanzelf zodra de kraan meldt dat hij is gekalibreerd."
     },
     "control_loop_stalled": {
       "title": "Verwarmingsregeling reageert niet meer",
@@ -431,6 +498,14 @@
         "sleep": "Slapen",
         "away": "Afwezig",
         "activity": "Activiteit"
+      }
+    },
+    "valve_control": {
+      "options": {
+        "off": "Uit",
+        "temperature": "Ruimtetemperatuur sturen",
+        "steering": "Ruimtetemperatuur sturen en vroeg sluiten",
+        "opening": "Kraanopening instellen waar mogelijk"
       }
     }
   }

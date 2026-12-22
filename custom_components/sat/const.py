@@ -64,10 +64,13 @@ CONF_ROOMS = "secondary_climates"
 CONF_MQTT_TOPIC = "mqtt_topic"
 CONF_RADIATORS = "main_climates"
 CONF_WINDOW_SENSORS = "window_sensors"
+CONF_WINDOW_DROP_DETECTION = "window_drop_detection"
 CONF_PUSH_SETPOINT_TO_THERMOSTAT = "push_setpoint_to_thermostat"
 CONF_WINDOW_MINIMUM_OPEN_TIME = "window_minimum_open_time"
 CONF_WINDOW_MINIMUM_CLOSED_TIME = "window_minimum_closed_time"
 CONF_THERMAL_COMFORT = "thermal_comfort"
+CONF_VALVE_CONTROL = "valve_control"
+CONF_RESIDUAL_HEAT_COMPENSATION = "residual_heat_compensation"
 CONF_SOLAR_GAIN_COMPENSATION = "solar_gain_compensation"
 CONF_SOLAR_GAIN_MIN_ELEVATION = "solar_gain_min_elevation"
 CONF_SOLAR_GAIN_MIN_RISE_PER_HOUR = "solar_gain_min_rise_per_hour"
@@ -89,6 +92,7 @@ CONF_ROOM = "room"
 CONF_ROOM_PRESET_OWN = "own"
 CONF_ROOM_PRESET_FIXED = "fixed"
 CONF_ROOM_PRESETS = "room_presets"
+CONF_ROOM_SENSORS = "room_sensors"
 CONF_ROOM_PRESET_TEMPERATURES = "temperatures"
 CONF_FORCE_PULSE_WIDTH_MODULATION = "force_pulse_width_modulation"
 CONF_TARGET_TEMPERATURE_STEP = "target_temperature_step"
@@ -105,7 +109,24 @@ CONF_MAXIMUM_BOILER_PRESSURE = "maximum_boiler_pressure"
 CONF_MAXIMUM_PRESSURE_DROP_RATE = "maximum_pressure_drop_rate"
 CONF_PRESSURE_MAX_VALUE_AGE = "pressure_max_value_age"
 
+# Entities a boiler is read and commanded through in the entities mode.
+CONF_FAULT_ENTITY_ID = "fault_entity_id"
+CONF_FLAME_ENTITY_ID = "flame_entity_id"
+CONF_HEATER_ENTITY_ID = "heater_entity_id"
+CONF_PRESSURE_ENTITY_ID = "pressure_entity_id"
+CONF_SETPOINT_ENTITY_ID = "setpoint_entity_id"
+CONF_FAULT_CODE_ENTITY_ID = "fault_code_entity_id"
+CONF_HOT_WATER_ACTIVE_ENTITY_ID = "hot_water_active_entity_id"
+CONF_FLOW_TEMPERATURE_ENTITY_ID = "flow_temperature_entity_id"
+CONF_MAXIMUM_SETPOINT_ENTITY_ID = "maximum_setpoint_entity_id"
+CONF_HOT_WATER_ENABLED_ENTITY_ID = "hot_water_enabled_entity_id"
+CONF_HOT_WATER_SETPOINT_ENTITY_ID = "hot_water_setpoint_entity_id"
+CONF_RETURN_TEMPERATURE_ENTITY_ID = "return_temperature_entity_id"
+CONF_RELATIVE_MODULATION_ENTITY_ID = "relative_modulation_entity_id"
+CONF_MAXIMUM_RELATIVE_MODULATION_ENTITY_ID = "maximum_relative_modulation_entity_id"
+
 # Heating system configuration keys.
+CONF_HEAT_SOURCE = "heat_source"
 CONF_HEATING_MODE = "heating_mode"
 CONF_HEATING_SYSTEM = "heating_system"
 CONF_HEATING_CURVE_COEFFICIENT = "heating_curve_coefficient"
@@ -141,9 +162,12 @@ OPTIONS_DEFAULTS = {
     # General behavior flags and sensors.
     CONF_SIMULATION: False,
     CONF_WINDOW_SENSORS: [],
+    CONF_WINDOW_DROP_DETECTION: False,
     CONF_THERMAL_COMFORT: False,
+    CONF_VALVE_CONTROL: "off",
+    CONF_RESIDUAL_HEAT_COMPENSATION: False,
     CONF_SOLAR_GAIN_COMPENSATION: False,
-    CONF_SOLAR_GAIN_MIN_ELEVATION: 12.0,
+    CONF_SOLAR_GAIN_MIN_ELEVATION: 6.0,
     CONF_SOLAR_GAIN_MIN_RISE_PER_HOUR: 0.6,
     CONF_SOLAR_GAIN_SETPOINT_OFFSET_CELSIUS: 2.0,
     CONF_SOLAR_GAIN_FREEZE_INTEGRAL: True,
@@ -152,6 +176,7 @@ OPTIONS_DEFAULTS = {
     CONF_SYNC_CLIMATES_WITH_MODE: True,
     CONF_SYNC_CLIMATES_WITH_PRESET: False,
     CONF_ROOM_PRESETS: {},
+    CONF_ROOM_SENSORS: {},
 
     # Simulation parameters.
     CONF_SIMULATED_HEATING: 20,
@@ -203,7 +228,6 @@ OPTIONS_DEFAULTS = {
 # Constants and defaults for overshoot protection logic.
 OVERSHOOT_PROTECTION_REQUIRED_DATASET = 40
 OVERSHOOT_PROTECTION_SETPOINT = {
-    HeatingSystem.HEAT_PUMP: 40,
     HeatingSystem.RADIATORS: 62,
     HeatingSystem.UNDERFLOOR: 45,
 }

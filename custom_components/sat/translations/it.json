@@ -7,7 +7,9 @@
     "error": {
       "invalid_device": "Questo è un dispositivo non valido.",
       "connection": "Impossibile connettersi al gateway.",
-      "rooms_required": "Senza sensore interno è necessaria almeno una stanza, poiché le stanze sono allora l’unica fonte di richiesta di calore."
+      "rooms_required": "Senza sensore interno è necessaria almeno una stanza, poiché le stanze sono allora l’unica fonte di richiesta di calore.",
+      "heater_or_setpoint_required": "Seleziona un'entità di riscaldamento, un'entità setpoint o entrambe.",
+      "required_with_setpoint": "Obbligatorio quando è selezionata un'entità setpoint."
     },
     "step": {
       "areas": {
@@ -33,9 +35,11 @@
       },
       "heating_system": {
         "data": {
+          "heat_source": "Fonte di Calore",
           "heating_system": "Sistema"
         },
         "data_description": {
+          "heat_source": "Scegli cosa produce il calore. Una pompa di calore riceve tempi minimi di funzionamento più lunghi e meno cicli all'ora.",
           "heating_system": "Scegli il sistema che corrisponde ai tuoi terminali di calore."
         },
         "description": "Selezionare il tipo corretto di sistema di riscaldamento è importante affinché il SAT possa controllare accuratamente la temperatura e ottimizzare le prestazioni. Scegli l'opzione che corrisponde alla tua configurazione per garantire una regolazione appropriata della temperatura in tutta la tua casa.",
@@ -164,6 +168,46 @@
         "description": "Scegli l'entità di controllo e imposta la temperatura. Per caldaie ad acqua calda usa la temperatura della caldaia; per riscaldamento elettrico usa 100.",
         "title": "Termostato PID con Modulazione di Larghezza di Impulso (ON/OFF)"
       },
+      "entities": {
+        "data": {
+          "name": "Nome",
+          "heater_entity_id": "Entità di Riscaldamento",
+          "setpoint_entity_id": "Entità Setpoint",
+          "flame_entity_id": "Entità Fiamma",
+          "flow_temperature_entity_id": "Entità Temperatura di Mandata",
+          "return_temperature_entity_id": "Entità Temperatura di Ritorno",
+          "relative_modulation_entity_id": "Entità Modulazione Relativa",
+          "maximum_relative_modulation_entity_id": "Entità Modulazione Relativa Massima",
+          "maximum_setpoint_entity_id": "Entità Setpoint Massimo",
+          "pressure_entity_id": "Entità Pressione",
+          "hot_water_active_entity_id": "Entità Acqua Calda Attiva",
+          "hot_water_enabled_entity_id": "Entità Acqua Calda Abilitata",
+          "hot_water_setpoint_entity_id": "Entità Setpoint Acqua Calda",
+          "fault_entity_id": "Entità Guasto",
+          "fault_code_entity_id": "Entità Codice Guasto",
+          "minimum_setpoint": "Impostazione della Temperatura"
+        },
+        "data_description": {
+          "name": "Nome visualizzato in Home Assistant.",
+          "heater_entity_id": "Interruttore, valvola o input_boolean che accende e spegne il riscaldamento centrale. Senza questa entità il riscaldamento viene spento abbassando il setpoint al minimo.",
+          "setpoint_entity_id": "Entità number che imposta la temperatura di mandata a cui la caldaia riscalda.",
+          "flame_entity_id": "Sensore binario attivo finché il bruciatore o il compressore è in funzione. Obbligatorio con un'entità setpoint.",
+          "flow_temperature_entity_id": "Sensore con la temperatura dell'acqua in uscita dalla caldaia. Obbligatorio con un'entità setpoint.",
+          "return_temperature_entity_id": "Sensore con la temperatura dell'acqua di ritorno alla caldaia.",
+          "relative_modulation_entity_id": "Sensore con il livello di modulazione attuale in percentuale.",
+          "maximum_relative_modulation_entity_id": "Entità number che limita il livello di modulazione in percentuale.",
+          "maximum_setpoint_entity_id": "Entità number che limita la temperatura di mandata sulla caldaia stessa.",
+          "pressure_entity_id": "Sensore con la pressione dell'acqua dell'impianto di riscaldamento.",
+          "hot_water_active_entity_id": "Sensore binario attivo finché la caldaia riscalda l'acqua calda sanitaria.",
+          "hot_water_enabled_entity_id": "Interruttore o input_boolean che consente alla caldaia di riscaldare l'acqua calda sanitaria.",
+          "hot_water_setpoint_entity_id": "Entità number che imposta la temperatura dell'acqua calda sanitaria.",
+          "fault_entity_id": "Sensore binario attivo finché la caldaia segnala un guasto.",
+          "fault_code_entity_id": "Sensore con il codice di guasto segnalato dalla caldaia.",
+          "minimum_setpoint": "Usato solo senza entità setpoint: la temperatura caldaia per sistemi ad acqua calda; usa 100 per riscaldamento elettrico."
+        },
+        "description": "Associa le entità di un'integrazione esistente (ad esempio ebusd, Modbus o un'integrazione del produttore) a ciò che SAT legge e controlla. Con la sola entità di riscaldamento SAT accende e spegne il riscaldamento; con un'entità setpoint SAT regola la temperatura di mandata. Tutto il resto è facoltativo e abilita la funzione corrispondente.",
+        "title": "Caldaia tramite entità di Home Assistant"
+      },
       "user": {
         "description": "SAT è un termostato intelligente in grado di auto-regolarsi per ottimizzare il controllo della temperatura. Seleziona la modalità che corrisponde al tuo sistema di riscaldamento.",
         "menu_options": {
@@ -171,7 +215,8 @@
           "serial": "Gateway seriale (es. OpenTherm)",
           "esphome": "ESPHome (Servizi e sensori di sistema)",
           "simulator": "Gateway simulato (Solo per sviluppatori)",
-          "switch": "Termostato PID (Modalità Modulazione di Larghezza di Impulso Acceso/Spento)"
+          "switch": "Termostato PID (Modalità Modulazione di Larghezza di Impulso Acceso/Spento)",
+          "entities": "Entità di Home Assistant (qualsiasi integrazione della caldaia)"
         },
         "title": "Smart Autotune Thermostat (SAT)"
       },
@@ -199,6 +244,8 @@
           "maximum_boiler_pressure": "Pressione massima della caldaia",
           "maximum_pressure_drop_rate": "Calo di pressione massimo all'ora",
           "pressure_max_value_age": "Età massima del valore di pressione",
+          "residual_heat_compensation": "Compensazione del calore residuo",
+          "valve_control": "Controllo delle valvole",
           "simulation": "Simulazione",
           "solar_gain_compensation": "Compensazione guadagno solare",
           "solar_gain_freeze_integral": "Blocca l'integrale durante guadagno solare",
@@ -215,6 +262,7 @@
           "maximum_consumption": "Consumo di gas alla modulazione massima, usato per stimare i consumi.",
           "maximum_relative_modulation": "Limita la percentuale di modulazione della caldaia (0–100) per ridurre la potenza massima.",
           "minimum_consumption": "Consumo di gas alla modulazione minima, usato per stimare i consumi.",
+          "residual_heat_compensation": "Mentre una stanza si riscalda verso un obiettivo più alto, ridurre prima il riscaldamento, di quanto la stanza continua di solito a scaldarsi in seguito, così da raggiungere l'obiettivo senza superarlo.",
           "solar_gain_compensation": "Riduce il calore richiesto quando la temperatura interna aumenta rapidamente per probabile irraggiamento solare.",
           "solar_gain_freeze_integral": "Evita il wind-up del termine integrale mentre la compensazione del guadagno solare è attiva.",
           "solar_gain_min_elevation": "Elevazione solare minima (gradi) necessaria prima che il rilevamento del guadagno solare possa attivarsi.",
@@ -244,6 +292,7 @@
           "maximum_setpoint": "Setpoint Massimo",
           "proportional": "Proporzionale (kP)",
           "window_sensors": "Sensori Contatto",
+          "window_drop_detection": "Rileva le finestre aperte dai cali di temperatura",
           "heating_mode": "Modalità riscaldamento"
         },
         "data_description": {
@@ -252,7 +301,8 @@
           "integral": "Il termine integrale (kI) nel controllore PID, responsabile della riduzione dell'errore in stato stazionario.",
           "maximum_setpoint": "La temperatura ottimale per un funzionamento efficiente della caldaia.",
           "proportional": "Il termine proporzionale (kP) nel controllore PID, responsabile della risposta immediata agli errori.",
-          "window_sensors": "Sensori di Contatto che attivano il sistema quando una finestra o una porta è aperta per un periodo di tempo."
+          "window_sensors": "Sensori di Contatto che attivano il sistema quando una finestra o una porta è aperta per un periodo di tempo.",
+          "window_drop_detection": "Considera aperta una finestra quando la temperatura di una stanza scende di 0,5 °C in 10 minuti mentre è sotto il suo obiettivo. La stanza smette di chiedere calore finché non risale di 0,2 °C, o per 30 minuti al massimo. Funziona meglio con un sensore ambiente lontano dal radiatore."
         },
         "description": "Impostazioni principali di controllo del riscaldamento (limiti, curva, sensori).",
         "title": "Generale"
@@ -263,7 +313,8 @@
           "general": "Generale",
           "presets": "Pre-impostazioni",
           "system_configuration": "Configurazione del Sistema",
-          "room_presets": "Preset per stanza"
+          "room_presets": "Preset per stanza",
+          "room_sensors": "Sensori delle stanze"
         }
       },
       "presets": {
@@ -326,6 +377,10 @@
           "fixed": "I preset non cambiano mai la temperatura target di questa stanza.",
           "own": "Solo i preset selezionati usano la temperatura impostata sotto; gli altri seguono il preset della casa."
         }
+      },
+      "room_sensors": {
+        "title": "Sensori delle stanze",
+        "description": "Scegli il sensore di temperatura di ogni stanza e radiatore. La temperatura della stanza viene allora letta da quel sensore e non più dall'entità climate, e il controllo delle valvole la invia alla valvola. Lascia vuota una stanza per continuare a usare la sua entità climate."
       }
     }
   },
@@ -373,6 +428,18 @@
     "room_fault": {
       "title": "{room} segnala un problema alla valvola",
       "description": "Il dispositivo in {room} di {name} segnala un allarme valvola. Controllare l'installazione, la calibrazione e il collegamento a un eventuale sensore di temperatura esterno."
+    },
+    "room_not_warming": {
+      "title": "{room} non si scalda",
+      "description": "{room} di {name} è rimasta più di 1 °C sotto il suo obiettivo per due ore di riscaldamento senza scaldarsi. Controlla se il radiatore si scalda, se la valvola è bloccata o le batterie sono scariche, se c'è aria nel radiatore e se la caldaia si accende."
+    },
+    "room_unwanted_heat": {
+      "title": "{room} continua a scaldarsi oltre il suo obiettivo",
+      "description": "{room} di {name} supera il suo obiettivo di più di 1 °C e continua a scaldarsi mentre la caldaia riscalda altre stanze. La valvola del radiatore potrebbe essere bloccata in posizione aperta o non chiudersi del tutto. Un'altra fonte di calore nella stanza ha lo stesso effetto."
+    },
+    "valve_not_calibrated": {
+      "title": "La valvola di {room} non è calibrata",
+      "description": "La valvola del radiatore di {room} di {name} segnala di non essere calibrata, quindi potrebbe non aprirsi o chiudersi del tutto. Avvia la calibrazione sulla valvola o dalla pagina del dispositivo. L'avviso scompare da solo non appena la valvola segnala di essere calibrata."
     },
     "control_loop_stalled": {
       "title": "La regolazione del riscaldamento non risponde",
@@ -431,6 +498,14 @@
         "sleep": "Notte",
         "away": "Assente",
         "activity": "Attività"
+      }
+    },
+    "valve_control": {
+      "options": {
+        "off": "Disattivato",
+        "temperature": "Invia la temperatura della stanza",
+        "steering": "Invia la temperatura della stanza e chiudi prima",
+        "opening": "Imposta l'apertura della valvola dove possibile"
       }
     }
   }

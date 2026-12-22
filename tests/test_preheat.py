@@ -1,29 +1,38 @@
 """Tests for learning how long rooms take to recover."""
 
 from collections import deque
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from math import ceil
 from pathlib import Path
+from typing import Optional
 
 import pytest
-from homeassistant.components.climate import HVACMode
+import voluptuous as vol
+from homeassistant.components.automation.config import AUTOMATION_BLUEPRINT_SCHEMA
+from homeassistant.components.blueprint.models import Blueprint, BlueprintInputs
+from homeassistant.components.climate import HVACMode, PRESET_COMFORT, PRESET_SLEEP
 from homeassistant.core import SupportsResponse
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.template import Template
+from homeassistant.setup import async_setup_component
 from homeassistant.util import dt as dt_util
 from homeassistant.util.yaml import load_yaml_dict
 from pytest_homeassistant_custom_component.common import async_mock_service
 
 import custom_components.sat
-from custom_components.sat.const import CONF_HEATING_SYSTEM, CONF_OUTSIDE_SENSOR_ENTITY_ID, CONF_ROOMS, DOMAIN, SERVICE_ESTIMATE_PREHEAT
+from custom_components.sat.const import CONF_HEATING_SYSTEM, CONF_OUTSIDE_SENSOR_ENTITY_ID, CONF_ROOMS, DOMAIN, SERVICE_ESTIMATE_PREHEAT, SIGNAL_DEMAND_CONTROL_UPDATED
 from custom_components.sat.diagnostics import async_get_config_entry_diagnostics
-from custom_components.sat.preheat import PreheatEvaluator, PreheatMonitor, PreheatRate, RecoveryEpisode, RoomRecoveryTracker
+from custom_components.sat.preheat import PreheatEstimate, PreheatEvaluator, PreheatMonitor, PreheatRate, RecoveryEpisode, RoomRecoveryTracker
+from custom_components.sat.presets import PRESET_TEMPERATURE_KEYS
 from custom_components.sat.room_balance import BoilerObservation, MAIN_ROOM_ID, RoomObservation, RoomSignalReading
 from custom_components.sat.types import HeatingSystem
 
 ROOM = "climate.bedroom"
 WEATHER = "weather.home"
 HOUR = 3600.0
+READY = datetime(2026, 12, 18, 7, 0, tzinfo=timezone.utc)
 
 
 def _boiler(eligible: bool = True, flame_active: bool = True, outside_temperature: float = 5.0) -> BoilerObservation:
@@ -224,9 +233,56 @@ def _render(hass, template: str, **variables):
 def test_blueprint_keeps_existing_inputs_and_adds_the_new_ones():
     inputs = _blueprint()["blueprint"]["input"]
 
-    assert {"climate_entity", "ready_time", "target_temperature", "fallback_rate", "calendar_entity", "room_entity"} == set(inputs)
-    assert inputs["calendar_entity"]["default"] == ""
+    assert {"climate_entity", "ready_time", "target_temperature", "fallback_rate", "calendar_entity", "room_entity", "preset", "weekdays"} == set(inputs)
+    assert inputs["preset"]["default"] == ""
     assert inputs["room_entity"]["default"] == ""
+    assert inputs["calendar_entity"]["default"] == ""
+    assert inputs["weekdays"]["default"] == ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+
+
+def test_blueprint_offers_every_preset_with_a_temperature():
+    options = _blueprint()["blueprint"]["input"]["preset"]["selector"]["select"]["options"]
+
+    assert {option["value"] for option in options} == set(PRESET_TEMPERATURE_KEYS)
+
+
+@pytest.mark.parametrize("offset", [timedelta(hours=-1), timedelta(hours=1), timedelta(minutes=-1), timedelta(hours=23)])
+async def test_blueprint_ready_time_is_its_next_occurrence(hass, offset):
+    ready = _blueprint()["variables"]["ready"]
+    wanted = (dt_util.now() + offset).replace(second=0, microsecond=0)
+
+    result = dt_util.parse_datetime(str(_render(hass, ready, calendar_entity="", ready_time=wanted.strftime("%H:%M:%S"))))
+
+    assert (result.hour, result.minute) == (wanted.hour, wanted.minute)
+    assert timedelta(0) < result - dt_util.now() <= timedelta(days=1)
+
+
+async def test_blueprint_ready_day_is_the_weekday_of_the_ready_time(hass):
+    ready_day = _blueprint()["variables"]["ready_day"]
+
+    assert _render(hass, ready_day, ready="2026-12-18T07:00:00+01:00") == "fri"
+    assert _render(hass, ready_day, ready="2026-12-20T00:30:00+01:00") == "sun"
+
+
+async def test_blueprint_only_runs_on_the_chosen_days(hass):
+    condition = _blueprint()["conditions"][0]["value_template"]
+    ready = (dt_util.now() + timedelta(hours=2)).isoformat()
+
+    assert _render(hass, condition, ready=ready, ready_day="sat", weekdays=["sat", "sun"]) is True
+    assert _render(hass, condition, ready=ready, ready_day="fri", weekdays=["sat", "sun"]) is False
+
+
+async def test_blueprint_switches_the_thermostat_to_the_preset_and_sets_a_room_to_its_temperature(hass):
+    choice = _blueprint()["actions"][3]
+    condition = choice["choose"][0]["conditions"][0]["value_template"]
+
+    assert _render(hass, condition, preset="comfort", room_entity="") is True
+    assert _render(hass, condition, preset="comfort", room_entity=ROOM) is False
+    assert _render(hass, condition, preset="", room_entity="") is False
+
+    assert choice["choose"][0]["sequence"][0]["action"] == "climate.set_preset_mode"
+    assert choice["default"][0]["action"] == "climate.set_temperature"
+    assert choice["default"][0]["data"]["temperature"] == "{{ target }}"
 
 
 async def test_blueprint_ready_time_comes_from_the_calendar_or_the_clock(hass):
@@ -262,11 +318,81 @@ async def test_blueprint_deficit_is_never_negative_and_handles_a_missing_reading
     deficit = _blueprint()["actions"][1]["variables"]["deficit"]
 
     hass.states.async_set("climate.room", "heat", {"current_temperature": 18.0})
-    assert _render(hass, deficit, target_entity="climate.room", target_temperature=20.0) == 2.0
-    assert _render(hass, deficit, target_entity="climate.room", target_temperature=15.0) == 0
+    assert _render(hass, deficit, target_entity="climate.room", target=20.0) == 2.0
+    assert _render(hass, deficit, target_entity="climate.room", target=15.0) == 0
+    assert _render(hass, deficit, target_entity="climate.room", target=None) == 0
 
     hass.states.async_set("climate.room", "heat", {})
-    assert _render(hass, deficit, target_entity="climate.room", target_temperature=20.0) == 0
+    assert _render(hass, deficit, target_entity="climate.room", target=20.0) == 0
+
+
+async def test_blueprint_target_comes_from_the_estimate(hass):
+    target = _blueprint()["actions"][1]["variables"]["target"]
+
+    assert _render(hass, target, climate_entity="climate.sat", response={"climate.sat": {"target_temperature": 20.5}}) == 20.5
+    assert _render(hass, target, climate_entity="climate.sat", response={"climate.sat": {"target_temperature": None}}) is None
+
+
+async def _run_blueprint(hass, climate, ready: datetime, **inputs) -> None:
+    blueprint = Blueprint(_blueprint(), path="adaptive_preheat.yaml", expected_domain="automation", schema=AUTOMATION_BLUEPRINT_SCHEMA)
+    inputs = {"climate_entity": climate.entity_id, "ready_time": ready.strftime("%H:%M:%S"), **inputs}
+    config = BlueprintInputs(blueprint, {"use_blueprint": {"path": "adaptive_preheat.yaml", "input": inputs}}).async_substitute()
+
+    assert await async_setup_component(hass, "automation", {"automation": {**config, "triggers": [], "id": "preheat", "alias": "preheat"}})
+    await hass.services.async_call("automation", "trigger", {"entity_id": "automation.preheat", "skip_condition": False}, blocking=True)
+    await hass.async_block_till_done()
+
+
+@SETUP
+async def test_blueprint_switches_to_the_preset_once_the_lead_time_is_reached(room_states, hass, climate, demand_control, domains, data, options, config):
+    demand_control.preheat._episodes = deque([_episode(1.0, room_id=MAIN_ROOM_ID)] * 3)
+
+    await _run_blueprint(hass, climate, dt_util.now() + timedelta(minutes=30), preset=PRESET_COMFORT)
+
+    assert climate.preset_mode == PRESET_COMFORT
+    assert climate.target_temperature == 20.0
+
+
+@SETUP
+async def test_blueprint_waits_until_the_lead_time_is_reached(room_states, hass, climate, demand_control, domains, data, options, config):
+    demand_control.preheat._episodes = deque([_episode(1.0, room_id=MAIN_ROOM_ID)] * 3)
+
+    await _run_blueprint(hass, climate, dt_util.now() + timedelta(hours=8), preset=PRESET_COMFORT)
+
+    assert climate.preset_mode != PRESET_COMFORT
+
+
+@SETUP
+async def test_blueprint_skips_a_day_that_is_not_chosen(room_states, hass, climate, demand_control, domains, data, options, config):
+    demand_control.preheat._episodes = deque([_episode(1.0, room_id=MAIN_ROOM_ID)] * 3)
+    ready = dt_util.now() + timedelta(minutes=30)
+    other_days = [day for index, day in enumerate(["mon", "tue", "wed", "thu", "fri", "sat", "sun"]) if index != ready.weekday()]
+
+    await _run_blueprint(hass, climate, ready, preset=PRESET_COMFORT, weekdays=other_days)
+
+    assert climate.preset_mode != PRESET_COMFORT
+
+
+@SETUP
+async def test_blueprint_sets_a_room_to_its_target_temperature(room_states, hass, climate, demand_control, domains, data, options, config):
+    demand_control.preheat._episodes = deque([_episode(1.0)] * 3)
+    calls = async_mock_service(hass, "climate", "set_temperature")
+
+    await _run_blueprint(hass, climate, dt_util.now() + timedelta(minutes=30), room_entity=ROOM, target_temperature=21.0)
+
+    assert [(call.data["entity_id"], call.data["temperature"]) for call in calls] == [([ROOM], 21.0)]
+
+
+@SETUP
+async def test_blueprint_sets_a_room_to_what_the_preset_means_there(room_states, hass, climate, demand_control, domains, data, options, config):
+    demand_control.preheat._episodes = deque([_episode(1.0)] * 3)
+    hass.states.async_set(ROOM, HVACMode.HEAT, {"temperature": 12.0, "current_temperature": 12.0})
+    calls = async_mock_service(hass, "climate", "set_temperature")
+
+    await _run_blueprint(hass, climate, dt_util.now() + timedelta(minutes=30), room_entity=ROOM, preset=PRESET_SLEEP)
+
+    assert [(call.data["entity_id"], call.data["temperature"]) for call in calls] == [([ROOM], 15.0)]
+    assert climate.preset_mode != PRESET_SLEEP
 
 
 @SETUP
@@ -336,6 +462,170 @@ async def test_diagnostics_include_the_learned_bands(room_states, hass, climate,
     assert diagnostics["climate"]["preheat"][ROOM]["episodes"] == 3
     assert diagnostics["climate"]["preheat"][ROOM]["bands"][5] == {"episodes": 3, "rate_per_hour": 1.0}
     assert diagnostics["climate"]["preheat"][MAIN_ROOM_ID]["episodes"] == 0
+
+
+@SETUP
+async def test_service_estimates_the_main_thermostat_for_a_preset(room_states, hass, climate, demand_control, domains, data, options, config):
+    demand_control.preheat._episodes = deque([_episode(1.0, room_id=MAIN_ROOM_ID)] * 3)
+
+    result = await _estimate(hass, climate, preset=PRESET_COMFORT, target_temperature=30.0)
+
+    assert result["target_temperature"] == 20.0
+    assert result["lead_minutes"] == ceil(1 * 60 * 1.1)
+
+
+@SETUP
+async def test_service_estimates_a_room_for_what_the_preset_means_there(room_states, hass, climate, demand_control, domains, data, options, config):
+    demand_control.preheat._episodes = deque([_episode(1.0)] * 3)
+
+    result = await _estimate(hass, climate, preset=PRESET_SLEEP, room=ROOM)
+
+    assert result["target_temperature"] == climate._room_presets.target(ROOM, PRESET_SLEEP) == 15.0
+    assert result["lead_minutes"] == 0
+
+
+@SETUP
+async def test_service_ignores_an_empty_preset(room_states, hass, climate, domains, data, options, config):
+    assert (await _estimate(hass, climate, preset="", target_temperature=21.0))["target_temperature"] == 21.0
+
+
+@SETUP
+async def test_service_needs_a_target_temperature_or_a_preset(room_states, hass, climate, domains, data, options, config):
+    with pytest.raises(ServiceValidationError):
+        await _estimate(hass, climate)
+
+
+@SETUP
+async def test_service_rejects_an_unknown_preset(room_states, hass, climate, domains, data, options, config):
+    with pytest.raises(vol.Invalid):
+        await _estimate(hass, climate, preset="boost")
+
+
+def _estimate_for(ready: datetime, lead_minutes: Optional[int]) -> PreheatEstimate:
+    return PreheatEstimate(episodes=3, forecast_used=False, ready_time=ready, lead_minutes=lead_minutes, rate_per_hour=1.0, target_temperature=21.0)
+
+
+def test_estimate_starts_the_lead_time_before_the_ready_time():
+    estimate = _estimate_for(READY, 90)
+
+    assert estimate.start_time == READY - timedelta(minutes=90)
+    assert estimate.due(READY - timedelta(minutes=91)) is False
+    assert estimate.due(READY - timedelta(minutes=90)) is True
+    assert estimate.due(READY) is False
+
+
+def test_estimate_without_a_lead_time_has_no_start_time():
+    estimate = _estimate_for(READY, None)
+
+    assert estimate.start_time is None
+    assert estimate.due(READY - timedelta(minutes=1)) is False
+
+
+def test_estimate_of_a_warm_room_is_never_due():
+    assert _estimate_for(READY, 0).due(READY - timedelta(minutes=1)) is False
+
+
+def test_monitor_forgets_an_estimate_without_a_ready_time():
+    monitor = PreheatMonitor("entry")
+    monitor.remember(ROOM, PreheatEstimate(episodes=3, forecast_used=False, lead_minutes=90), READY)
+
+    assert monitor.estimate(ROOM, READY) is None
+
+
+def test_monitor_keeps_an_estimate_until_its_ready_time():
+    monitor = PreheatMonitor("entry")
+    monitor.remember(ROOM, _estimate_for(READY, 90), READY - timedelta(hours=4))
+
+    assert monitor.estimate(ROOM, READY - timedelta(minutes=1)).started_at is None
+    assert monitor.estimate(MAIN_ROOM_ID, READY - timedelta(minutes=1)) is None
+    assert monitor.estimate(ROOM, READY) is None
+
+
+def test_monitor_remembers_when_the_heating_became_due():
+    monitor = PreheatMonitor("entry")
+    started = READY - timedelta(minutes=90)
+
+    monitor.remember(ROOM, _estimate_for(READY, 90), started)
+    monitor.remember(ROOM, _estimate_for(READY, 60), started + timedelta(minutes=5))
+
+    assert monitor.estimate(ROOM, started + timedelta(minutes=5)).started_at == started
+
+
+def test_monitor_starts_over_for_another_ready_time():
+    monitor = PreheatMonitor("entry")
+    later = READY + timedelta(days=1)
+
+    monitor.remember(ROOM, _estimate_for(READY, 90), READY - timedelta(minutes=90))
+    monitor.remember(ROOM, _estimate_for(later, 90), READY - timedelta(minutes=30))
+
+    assert monitor.estimate(ROOM, READY - timedelta(minutes=30)).started_at is None
+
+
+def _preheat_sensor(hass, entry, room_id: str):
+    return hass.states.get(er.async_get(hass).async_get_entity_id("sensor", DOMAIN, f"{entry.entry_id}-{room_id}-preheat-rate"))
+
+
+@SETUP
+async def test_sensor_is_unknown_until_a_rate_is_learned(room_states, hass, entry, demand_control, domains, data, options, config):
+    async_dispatcher_send(hass, SIGNAL_DEMAND_CONTROL_UPDATED, demand_control._coordinator.id)
+    await hass.async_block_till_done()
+
+    state = _preheat_sensor(hass, entry, ROOM)
+
+    assert state.state == "unknown"
+    assert state.attributes["episodes"] == 0
+    assert state.attributes["bands"] == []
+    assert state.attributes["preheating"] is False
+    assert state.attributes["start_time"] is None
+    assert state.attributes["ready_time"] is None
+
+
+@SETUP
+async def test_sensor_shows_the_learned_rate_of_each_room(room_states, hass, entry, demand_control, domains, data, options, config):
+    demand_control.preheat._episodes = deque([_episode(1.5, outside=6.0)] * 3 + [_episode(0.8, outside=6.0, room_id=MAIN_ROOM_ID)] * 3)
+
+    async_dispatcher_send(hass, SIGNAL_DEMAND_CONTROL_UPDATED, demand_control._coordinator.id)
+    await hass.async_block_till_done()
+
+    room, main = _preheat_sensor(hass, entry, ROOM), _preheat_sensor(hass, entry, MAIN_ROOM_ID)
+
+    assert float(room.state) == 1.5
+    assert float(main.state) == 0.8
+    assert room.attributes["unit_of_measurement"] == "°C/h"
+    assert room.attributes["bands"] == [{"from": 5, "to": 10, "episodes": 3, "rate_per_hour": 1.5}]
+
+
+@SETUP
+async def test_sensor_shows_the_latest_estimate(room_states, hass, entry, climate, demand_control, domains, data, options, config):
+    demand_control.preheat._episodes = deque([_episode(2.0)] * 3)
+    ready = dt_util.now().replace(microsecond=0) + timedelta(hours=8)
+
+    result = await _estimate(hass, climate, target_temperature=21.0, room=ROOM, ready_time=ready.isoformat())
+    async_dispatcher_send(hass, SIGNAL_DEMAND_CONTROL_UPDATED, demand_control._coordinator.id)
+    await hass.async_block_till_done()
+
+    state = _preheat_sensor(hass, entry, ROOM)
+
+    assert state.attributes["preheating"] is False
+    assert state.attributes["target_temperature"] == 21.0
+    assert state.attributes["ready_time"] == ready.isoformat()
+    assert state.attributes["start_time"] == result["start_time"]
+    assert state.attributes["lead_minutes"] == result["lead_minutes"]
+
+
+@SETUP
+async def test_sensor_reports_preheating_once_the_start_time_has_come(room_states, hass, entry, climate, demand_control, domains, data, options, config):
+    demand_control.preheat._episodes = deque([_episode(2.0)] * 3)
+    ready = dt_util.now().replace(microsecond=0) + timedelta(minutes=30)
+
+    await _estimate(hass, climate, target_temperature=21.0, room=ROOM, ready_time=ready.isoformat())
+    async_dispatcher_send(hass, SIGNAL_DEMAND_CONTROL_UPDATED, demand_control._coordinator.id)
+    await hass.async_block_till_done()
+
+    state = _preheat_sensor(hass, entry, ROOM)
+
+    assert state.attributes["preheating"] is True
+    assert dt_util.parse_datetime(state.attributes["start_time"]) <= dt_util.now()
 
 
 async def test_episodes_survive_a_reload(hass):

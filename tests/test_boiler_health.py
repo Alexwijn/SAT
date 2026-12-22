@@ -9,10 +9,11 @@ from types import SimpleNamespace
 
 import pytest
 from homeassistant.helpers import entity_registry as er, issue_registry as ir
+from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 import custom_components.sat
-from custom_components.sat.boiler_health import BoilerHealthDay, BoilerHealthMonitor, BoilerTrendEvaluator, HISTORY_RETENTION_DAYS, PRESSURE_SAMPLE_INTERVAL_SECONDS
+from custom_components.sat.boiler_health import BoilerHealthAccumulator, BoilerHealthDay, BoilerHealthMonitor, BoilerTrendEvaluator, HISTORY_RETENTION_DAYS, PRESSURE_SAMPLE_INTERVAL_SECONDS, STORAGE_VERSION
 from custom_components.sat.const import CONF_HEATING_SYSTEM, DOMAIN
 from custom_components.sat.device import DeviceState
 from custom_components.sat.diagnostics import async_get_config_entry_diagnostics
@@ -136,7 +137,82 @@ async def test_config_change_clears_cycles_but_keeps_pressure(hass):
     assert restored.days[1].cycle_count == 0
 
 
+async def test_stored_nulls_are_skipped_on_restore(hass, hass_storage):
+    hass_storage["sat.boiler_health.entry"] = {
+        "version": 1,
+        "key": "sat.boiler_health.entry",
+        "data": {
+            "days": [],
+            "fingerprint": "pid-1.5|pwm",
+            "current": {
+                "date": dt_util.as_local(dt_util.utc_from_timestamp(START)).date().isoformat(),
+                "pressures": [1.5, None],
+                "on_seconds": [600.0],
+                "flow_return_deltas": [None, 8.0],
+                "outside_temperatures": [None, 5.0],
+            },
+        },
+    }
+
+    monitor = BoilerHealthMonitor(_config())
+    await monitor.async_added_to_hass(hass, "entry")
+    monitor.update(_state(), None, START + DAY_SECONDS)
+
+    day = monitor.days[0]
+    assert day.cold_pressure == 1.5
+    assert day.flow_return_delta == 8.0
+    assert day.outside_temperature == 5.0
+
+
+def test_non_finite_values_are_not_recorded():
+    monitor = BoilerHealthMonitor(_config())
+
+    monitor.update(_state(), float("nan"), START)
+    monitor.record_cycle(_cycle(START + 60, delta=float("nan")), float("inf"))
+    monitor.update(_state(), None, START + DAY_SECONDS)
+
+    day = monitor.days[0]
+    assert day.cycle_count == 1
+    assert day.cold_pressure is None
+    assert day.flow_return_delta is None
+    assert day.outside_temperature is None
+
+
 TODAY = date(2026, 11, 1)
+
+
+async def test_restore_ignores_invalid_stored_values(hass):
+    store = Store(hass, STORAGE_VERSION, "sat.boiler_health.entry")
+    await store.async_save({
+        "fingerprint": "pid-1.5|pwm",
+        "days": [],
+        "current": {
+            "date": TODAY.isoformat(),
+            "pressures": [1.5, float("nan")],
+            "on_seconds": [300.0, None],
+            "flow_return_deltas": [1.5, None, 2.5],
+            "outside_temperatures": [4.0, float("inf")],
+        },
+    })
+
+    monitor = BoilerHealthMonitor(_config())
+    await monitor.async_added_to_hass(hass, "entry")
+
+    monitor.update(_state(), None, START + DAY_SECONDS)
+
+    day = monitor.days[0]
+    assert day.flow_return_delta == 2.0
+    assert day.cold_pressure == 1.5
+    assert day.median_on_seconds == 300.0
+    assert day.outside_temperature == 4.0
+
+
+def test_all_none_values_roll_up_to_none():
+    accumulator = BoilerHealthAccumulator(date=TODAY.isoformat(), flow_return_deltas=[None, None], pressures=[float("nan")])
+    day = accumulator.to_day()
+
+    assert day.flow_return_delta is None
+    assert day.cold_pressure is None
 
 
 def _pressure_days(pressures: list[float]) -> list[BoilerHealthDay]:

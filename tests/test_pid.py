@@ -326,3 +326,70 @@ def test_forgetting_the_samples_restarts_the_derivative_window():
     assert len(pid._samples) == 0
     assert pid.sensor_step == 0.1
     assert pid._sensor_step is None
+
+
+async def _restored_pid(hass, hass_storage, coefficient: float, stored: dict) -> PID:
+    key = "sat.pid.climate.test.device"
+    hass_storage[key] = {"version": 1, "minor_version": 1, "key": key, "data": stored}
+
+    pid = _make_pid(HeatingSystem.RADIATORS, config=_pid_config(integral=0.0, derivative=0.0, heating_curve_coefficient=coefficient))
+    await pid.async_added_to_hass(hass, "climate.test", "device")
+
+    return pid
+
+
+@pytest.mark.parametrize(
+    "integral, previous, coefficient, expected",
+    [
+        (6.0, 2.0, 2.8, 2.65),
+        (2.0, 2.0, 2.8, 0.0),
+        (-2.0, 2.0, 2.8, -2.0),
+        (-6.0, 2.8, 2.0, -2.65),
+        (2.0, 2.8, 2.0, 2.0),
+        (6.0, 2.0, 2.0, 6.0),
+        (6.0, None, 2.8, 6.0),
+    ],
+)
+async def test_integral_gives_up_what_a_changed_coefficient_moved_into_the_curve(hass, hass_storage, integral, previous, coefficient, expected):
+    pid = await _restored_pid(hass, hass_storage, coefficient, {"integral": integral, "integral_coefficient": previous})
+    assert pid.integral == integral
+
+    pid._heating_curve.update(21.0, 5.0)
+    pid.update(_state_for_error(1.0, 10.0))
+    await hass.async_block_till_done()
+
+    assert pid.integral == expected
+    assert hass_storage["sat.pid.climate.test.device"]["data"]["integral_coefficient"] == coefficient
+
+    pid.update(_state_for_error(1.0, 70.0))
+    assert pid.integral == expected
+
+
+async def test_changed_coefficient_waits_for_the_heating_curve(hass, hass_storage):
+    pid = await _restored_pid(hass, hass_storage, 2.8, {"integral": 6.0, "integral_coefficient": 2.0})
+
+    pid._heating_curve._value = 38.9
+    pid.update(_state_for_error(1.0, 10.0))
+    await hass.async_block_till_done()
+
+    assert pid.integral == 6.0
+    assert hass_storage["sat.pid.climate.test.device"]["data"]["integral_coefficient"] == 2.0
+
+    pid._heating_curve.update(21.0, 5.0)
+    pid.update(_state_for_error(1.0, 70.0))
+
+    assert pid.integral == 2.65
+
+
+async def test_output_is_kept_across_a_coefficient_change(hass, hass_storage):
+    before = _make_pid(HeatingSystem.RADIATORS, config=_pid_config(integral=0.0, derivative=0.0, heating_curve_coefficient=2.0))
+    before._integral = 6.0
+    before._heating_curve.update(20.0, 0.0)
+    before.update(_state_for_error(1.0, 10.0))
+
+    after = await _restored_pid(hass, hass_storage, 2.8, {"integral": 6.0, "integral_coefficient": 2.0})
+    after._heating_curve.update(20.0, 0.0)
+    after.update(_state_for_error(1.0, 10.0))
+
+    assert after.integral == 2.0
+    assert after.output == before.output == 44.2

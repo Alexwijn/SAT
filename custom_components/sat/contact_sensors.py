@@ -15,7 +15,7 @@ _LOGGER = logging.getLogger(__name__)
 
 
 class ContactSensors:
-    """All contacts as one: open while any is open, where one that is lost counts as closed."""
+    """All contacts and recognised windows as one: open while any is open, where a contact that is lost counts as closed."""
 
     def __init__(self, config: SatConfig) -> None:
         self._entity_ids = list(config.window_sensors)
@@ -23,6 +23,7 @@ class ContactSensors:
         self._close_delay = config.sensors.window_minimum_closed_time_seconds
 
         self._is_open: bool = False
+        self._detected_open: bool = False
         self._hass: Optional[HomeAssistant] = None
         self._cancel_change: Optional[CALLBACK_TYPE] = None
         self._listener: Optional[Callable[[bool], Coroutine[None, None, None]]] = None
@@ -41,6 +42,17 @@ class ContactSensors:
 
         return untrack
 
+    @callback
+    def detect(self, is_open: bool) -> None:
+        """Count a window that was recognised without a contact as one more contact."""
+        if is_open == self._detected_open:
+            return
+
+        self._detected_open = is_open
+
+        if self._listener is not None:
+            self._evaluate()
+
     def cancel(self) -> None:
         """Forget a change that has not lasted long enough yet."""
         if self._cancel_change is not None:
@@ -53,7 +65,7 @@ class ContactSensors:
 
     @callback
     def _evaluate(self) -> None:
-        is_open = any((state := self._hass.states.get(entity_id)) is not None and state.state == STATE_ON for entity_id in self._entity_ids)
+        is_open = self._detected_open or any((state := self._hass.states.get(entity_id)) is not None and state.state == STATE_ON for entity_id in self._entity_ids)
 
         if is_open == self._is_open:
             self.cancel()

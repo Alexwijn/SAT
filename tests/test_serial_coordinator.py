@@ -1,6 +1,7 @@
 """Unit tests for the serial coordinator."""
 
 import asyncio
+import inspect
 from unittest.mock import Mock
 
 import pytest
@@ -11,8 +12,10 @@ from serial import SerialException
 from custom_components.sat.const import CONF_DEVICE, CONF_MODE, CONF_SIMULATION, OPTIONS_DEFAULTS
 from custom_components.sat.entry_data import SatConfig, SatMode
 from custom_components.sat.coordinator.serial import SatSerialCoordinator
+from custom_components.sat.types import HeaterState
 from tests.const import DEFAULT_USER_DATA
 
+UNREADABLE_REPLY = "10.\nBC07FAA01"
 TRUNCATED_STATUS = "00000000/00000000,0.00,00000000/00000000,0.00,0.00,0.00,0/0,0.00,0.00,0.00"
 
 
@@ -59,6 +62,10 @@ class DummyGateway:
         self.reset_calls.append(("set_max_ch_setpoint", value))
 
 
+async def _unreadable_reply(value):
+    return float(UNREADABLE_REPLY)
+
+
 def _make_serial_config():
     data = {**DEFAULT_USER_DATA, CONF_MODE: SatMode.SERIAL, CONF_DEVICE: "/dev/ttyUSB0"}
     return SatConfig(entry_id="serial-test", data=data, options={**OPTIONS_DEFAULTS})
@@ -82,7 +89,7 @@ async def test_serial_coordinator_manages_subscription(hass, serial_gateway_monk
 
     assert gateway.subscriptions == [coordinator._publish_callback]
 
-    assert asyncio.iscoroutinefunction(coordinator._publish_callback)
+    assert inspect.iscoroutinefunction(coordinator._publish_callback)
 
     await coordinator.async_setup()
     await hass.async_block_till_done()
@@ -100,6 +107,37 @@ async def test_release_hands_back_to_the_thermostat(hass, serial_gateway_monkeyp
     await coordinator.async_release()
 
     assert serial_gateway_monkeypatch["instance"].reset_calls == [("set_control_setpoint", 0), ("set_max_relative_mod", "-")]
+    assert coordinator.released is True
+
+
+@pytest.mark.parametrize(
+    ("command", "method", "value"),
+    [
+        ("set_target_temp", "async_set_control_thermostat_setpoint", 20.0),
+        ("set_ch_enable_bit", "async_set_heater_state", HeaterState.ON),
+        ("set_hot_water_ovrd", "async_set_hot_water_enabled", True),
+        ("set_control_setpoint", "async_set_control_setpoint", 10.0),
+        ("set_max_ch_setpoint", "async_set_control_max_setpoint", 60.0),
+        ("set_dhw_setpoint", "async_set_control_hot_water_setpoint", 50.0),
+        ("set_max_relative_mod", "async_set_control_max_relative_modulation", 100),
+    ],
+)
+async def test_unreadable_reply_to_a_command_is_logged_instead_of_raised(hass, serial_gateway_monkeypatch, monkeypatch, caplog, command, method, value):
+    coordinator = SatSerialCoordinator(hass, _make_serial_config())
+    monkeypatch.setattr(serial_gateway_monkeypatch["instance"], command, _unreadable_reply, raising=False)
+
+    await getattr(coordinator, method)(value)
+
+    assert "Gateway at /dev/ttyUSB0 gave an unreadable reply" in caplog.text
+
+
+async def test_release_continues_after_an_unreadable_reply(hass, serial_gateway_monkeypatch, monkeypatch):
+    coordinator = SatSerialCoordinator(hass, _make_serial_config())
+    monkeypatch.setattr(serial_gateway_monkeypatch["instance"], "set_control_setpoint", _unreadable_reply)
+
+    await coordinator.async_release()
+
+    assert serial_gateway_monkeypatch["instance"].reset_calls == [("set_max_relative_mod", "-")]
     assert coordinator.released is True
 
 

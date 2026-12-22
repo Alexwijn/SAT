@@ -32,6 +32,28 @@ blueprint:
       default: "07:00:00"
       selector:
         time: {}
+    weekdays:
+      name: Days
+      description: The days on which the room should be at temperature.
+      default: [mon, tue, wed, thu, fri, sat, sun]
+      selector:
+        select:
+          multiple: true
+          options:
+            - label: Monday
+              value: mon
+            - label: Tuesday
+              value: tue
+            - label: Wednesday
+              value: wed
+            - label: Thursday
+              value: thu
+            - label: Friday
+              value: fri
+            - label: Saturday
+              value: sat
+            - label: Sunday
+              value: sun
     calendar_entity:
       name: Calendar
       description: >
@@ -42,6 +64,27 @@ blueprint:
         entity:
           filter:
             domain: calendar
+    preset:
+      name: Preset
+      description: >
+        Heat to the temperature of this SAT preset instead of the target
+        temperature. The SAT thermostat is switched to the preset; a room is
+        set to the temperature it has under the preset. Leave empty to use
+        the target temperature.
+      default: ""
+      selector:
+        select:
+          options:
+            - label: Home
+              value: home
+            - label: Away
+              value: away
+            - label: Sleep
+              value: sleep
+            - label: Comfort
+              value: comfort
+            - label: Activity
+              value: activity
     target_temperature:
       name: Target temperature
       default: 20.0
@@ -66,13 +109,18 @@ variables:
   climate_entity: !input climate_entity
   room_entity: !input room_entity
   ready_time: !input ready_time
+  weekdays: !input weekdays
   calendar_entity: !input calendar_entity
+  preset: !input preset
   target_temperature: !input target_temperature
   fallback_rate: !input fallback_rate
   target_entity: "{{ room_entity if room_entity else climate_entity }}"
   ready: >
     {% set start = state_attr(calendar_entity, 'start_time') if calendar_entity else none %}
-    {{ (as_local(as_datetime(start)) if start else today_at(ready_time)).isoformat() }}
+    {% set clock = today_at(ready_time) %}
+    {% set clock = clock if clock > now() else clock + timedelta(days=1) %}
+    {{ (as_local(as_datetime(start)) if start else clock).isoformat() }}
+  ready_day: "{{ ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'][as_datetime(ready).weekday()] }}"
 
 triggers:
   - trigger: time_pattern
@@ -80,7 +128,7 @@ triggers:
 
 conditions:
   - condition: template
-    value_template: "{{ now() < as_datetime(ready) < now() + timedelta(days=1) }}"
+    value_template: "{{ ready_day in weekdays and now() < as_datetime(ready) < now() + timedelta(days=1) }}"
 
 actions:
   - action: sat.estimate_preheat
@@ -88,22 +136,35 @@ actions:
       entity_id: !input climate_entity
     data:
       room: "{{ room_entity }}"
+      preset: "{{ preset }}"
       ready_time: "{{ ready }}"
       target_temperature: !input target_temperature
     response_variable: response
   - variables:
+      target: "{{ response[climate_entity].target_temperature }}"
       deficit: >
         {% set current = state_attr(target_entity, 'current_temperature') %}
-        {{ [target_temperature - current, 0] | max if current is not none else 0 }}
+        {{ [target - current, 0] | max if current is not none and target is not none else 0 }}
       lead_minutes: >
         {% set learned = response[climate_entity].lead_minutes %}
         {{ learned if learned is not none else (deficit / fallback_rate * 60) | round(0, 'ceil') }}
   - condition: template
     value_template: "{{ deficit > 0 and as_datetime(ready) - timedelta(minutes=lead_minutes) <= now() }}"
-  - action: climate.set_temperature
-    target:
-      entity_id: "{{ target_entity }}"
-    data:
-      temperature: !input target_temperature
+  - choose:
+      - conditions:
+          - condition: template
+            value_template: "{{ preset != '' and room_entity == '' }}"
+        sequence:
+          - action: climate.set_preset_mode
+            target:
+              entity_id: !input climate_entity
+            data:
+              preset_mode: "{{ preset }}"
+    default:
+      - action: climate.set_temperature
+        target:
+          entity_id: "{{ target_entity }}"
+        data:
+          temperature: "{{ target }}"
 
 mode: single

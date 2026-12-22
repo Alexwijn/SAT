@@ -8,7 +8,7 @@ from sentry_sdk import Client
 
 from .const import *
 from .helpers import calculate_default_maximum_setpoint, convert_time_str_to_seconds, float_value
-from .types import HeatingSystem, HeatingMode
+from .types import HeatSource, HeatingSystem, HeatingMode, ValveControlMode
 
 if TYPE_CHECKING:
     from homeassistant.core import Event, HomeAssistant
@@ -28,6 +28,7 @@ class SatMode(StrEnum):
     ESPHOME = "esphome"
     SIMULATOR = "simulator"
     SWITCH = "switch"
+    ENTITIES = "entities"
 
 
 @dataclass(frozen=True)
@@ -43,6 +44,38 @@ class SensorsConfig:
 
 
 @dataclass(frozen=True)
+class EntitiesConfig:
+    """Entities a boiler is read and commanded through."""
+
+    fault_entity_id: Optional[str]
+    flame_entity_id: Optional[str]
+    heater_entity_id: Optional[str]
+    pressure_entity_id: Optional[str]
+    setpoint_entity_id: Optional[str]
+    fault_code_entity_id: Optional[str]
+    hot_water_active_entity_id: Optional[str]
+    flow_temperature_entity_id: Optional[str]
+    maximum_setpoint_entity_id: Optional[str]
+    hot_water_enabled_entity_id: Optional[str]
+    hot_water_setpoint_entity_id: Optional[str]
+    return_temperature_entity_id: Optional[str]
+    relative_modulation_entity_id: Optional[str]
+    maximum_relative_modulation_entity_id: Optional[str]
+
+    @property
+    def mapped(self) -> list[str]:
+        """Return every entity that is mapped."""
+        return [entity_id for entity_id in vars(self).values() if entity_id is not None]
+
+    @property
+    def required(self) -> list[str]:
+        """Return the mapped entities that control cannot do without."""
+        entity_ids = [self.heater_entity_id, self.setpoint_entity_id, self.flame_entity_id, self.flow_temperature_entity_id]
+
+        return [entity_id for entity_id in entity_ids if entity_id is not None]
+
+
+@dataclass(frozen=True)
 class PidConfig:
     integral: float
     derivative: float
@@ -55,6 +88,7 @@ class PidConfig:
 class PwmConfig:
     cycles_per_hour: int
     duty_cycle_seconds: int
+    minimum_on_time_seconds: int
     maximum_relative_modulation: int
     force_pulse_width_modulation: bool
 
@@ -132,6 +166,10 @@ class SatConfig:
         return HeatingSystem(self.data.get(CONF_HEATING_SYSTEM, HeatingSystem.UNKNOWN))
 
     @property
+    def heat_source(self) -> HeatSource:
+        return HeatSource(self.data.get(CONF_HEAT_SOURCE, HeatSource.BOILER))
+
+    @property
     def manufacturer(self) -> Optional[str]:
         return self.data.get(CONF_MANUFACTURER)
 
@@ -159,6 +197,14 @@ class SatConfig:
         return bool(self.data.get(CONF_OVERSHOOT_PROTECTION, self.options.get(CONF_OVERSHOOT_PROTECTION)))
 
     @property
+    def residual_heat_compensation(self) -> bool:
+        return bool(self.options.get(CONF_RESIDUAL_HEAT_COMPENSATION))
+
+    @property
+    def valve_control(self) -> ValveControlMode:
+        return ValveControlMode(self.options.get(CONF_VALVE_CONTROL) or ValveControlMode.OFF)
+
+    @property
     def frost_protection_temperature(self) -> float:
         return float(self.options.get(CONF_FROST_PROTECTION_TEMPERATURE) or 0.0)
 
@@ -180,12 +226,21 @@ class SatConfig:
         return self.data.get(CONF_ROOMS) or []
 
     @property
+    def room_sensors(self) -> dict[str, str]:
+        """Return the temperature sensor chosen for each climate entity."""
+        return dict(self.options.get(CONF_ROOM_SENSORS) or {})
+
+    @property
     def thermostat(self) -> Optional[str]:
         return self.data.get(CONF_THERMOSTAT)
 
     @property
     def window_sensors(self) -> list[str]:
         return self.options.get(CONF_WINDOW_SENSORS) or []
+
+    @property
+    def window_drop_detection(self) -> bool:
+        return bool(self.options.get(CONF_WINDOW_DROP_DETECTION))
 
     @property
     def flame_off_setpoint_offset_celsius(self) -> float:
@@ -223,6 +278,25 @@ class SatConfig:
         )
 
     @property
+    def entities(self) -> EntitiesConfig:
+        return EntitiesConfig(
+            fault_entity_id=self.data.get(CONF_FAULT_ENTITY_ID),
+            flame_entity_id=self.data.get(CONF_FLAME_ENTITY_ID),
+            heater_entity_id=self.data.get(CONF_HEATER_ENTITY_ID),
+            pressure_entity_id=self.data.get(CONF_PRESSURE_ENTITY_ID),
+            setpoint_entity_id=self.data.get(CONF_SETPOINT_ENTITY_ID),
+            fault_code_entity_id=self.data.get(CONF_FAULT_CODE_ENTITY_ID),
+            hot_water_active_entity_id=self.data.get(CONF_HOT_WATER_ACTIVE_ENTITY_ID),
+            flow_temperature_entity_id=self.data.get(CONF_FLOW_TEMPERATURE_ENTITY_ID),
+            maximum_setpoint_entity_id=self.data.get(CONF_MAXIMUM_SETPOINT_ENTITY_ID),
+            hot_water_enabled_entity_id=self.data.get(CONF_HOT_WATER_ENABLED_ENTITY_ID),
+            hot_water_setpoint_entity_id=self.data.get(CONF_HOT_WATER_SETPOINT_ENTITY_ID),
+            return_temperature_entity_id=self.data.get(CONF_RETURN_TEMPERATURE_ENTITY_ID),
+            relative_modulation_entity_id=self.data.get(CONF_RELATIVE_MODULATION_ENTITY_ID),
+            maximum_relative_modulation_entity_id=self.data.get(CONF_MAXIMUM_RELATIVE_MODULATION_ENTITY_ID),
+        )
+
+    @property
     def pid(self) -> PidConfig:
         return PidConfig(
             integral=float(self.options.get(CONF_INTEGRAL)),
@@ -235,9 +309,12 @@ class SatConfig:
 
     @property
     def pwm(self) -> PwmConfig:
+        heat_source = self.heat_source
+
         return PwmConfig(
-            cycles_per_hour=int(self.options.get(CONF_CYCLES_PER_HOUR)),
+            minimum_on_time_seconds=heat_source.minimum_on_time_seconds,
             duty_cycle_seconds=int(convert_time_str_to_seconds(self.options.get(CONF_DUTY_CYCLE))),
+            cycles_per_hour=min(int(self.options.get(CONF_CYCLES_PER_HOUR)), heat_source.maximum_cycles_per_hour),
 
             maximum_relative_modulation=int(self.options.get(CONF_MAXIMUM_RELATIVE_MODULATION)),
             force_pulse_width_modulation=bool(self.options.get(CONF_FORCE_PULSE_WIDTH_MODULATION)),
@@ -245,7 +322,7 @@ class SatConfig:
 
     @property
     def limits(self) -> LimitsConfig:
-        heating_system = self.data.get(CONF_HEATING_SYSTEM, HeatingSystem.RADIATORS)
+        heating_system = self.heating_system
         maximum_setpoint_value = self.options.get(CONF_MAXIMUM_SETPOINT)
 
         if maximum_setpoint_value is None:
@@ -256,7 +333,7 @@ class SatConfig:
 
         return LimitsConfig(
             minimum_setpoint=float(self.data.get(CONF_MINIMUM_SETPOINT, self.options.get(CONF_MINIMUM_SETPOINT))),
-            maximum_setpoint=float(maximum_setpoint_value),
+            maximum_setpoint=min(float(maximum_setpoint_value), heating_system.maximum_setpoint),
 
             maximum_consumption=float(self.options.get(CONF_MAXIMUM_CONSUMPTION)),
             minimum_consumption=float(self.options.get(CONF_MINIMUM_CONSUMPTION)),

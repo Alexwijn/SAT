@@ -55,7 +55,7 @@ class PWM:
         self._heating_system: HeatingSystem = heating_system
 
         # Timing thresholds for duty cycle management
-        self._on_time_lower_threshold: float = 180
+        self._on_time_lower_threshold: float = self._config.minimum_on_time_seconds
         self._on_time_upper_threshold: float = 3600 / max(1, self._config.cycles_per_hour)
         self._on_time_maximum_threshold: float = self._on_time_upper_threshold * 2
 
@@ -117,7 +117,7 @@ class PWM:
 
     @property
     def cycles_this_hour(self) -> int:
-        """Return the number of duty cycles started in the last hour."""
+        """Return the number of duty cycles that ignited the burner in the last hour."""
         return len(self._cycle_starts)
 
     def enable(self) -> None:
@@ -223,12 +223,11 @@ class PWM:
         # -------------------------
         if self._status in (PWMStatus.OFF, PWMStatus.IDLE):
             if on_time_seconds >= HEATER_STARTUP_TIMEFRAME and (self._status == PWMStatus.IDLE or elapsed >= off_time_seconds):
-                if self.cycles_this_hour >= self._config.cycles_per_hour:
+                if not heating_burn and self.cycles_this_hour >= self._config.cycles_per_hour:
                     self._status = PWMStatus.OFF
                     _LOGGER.info("Reached max cycles per hour, preventing new duty cycle.")
                     return
 
-                self._cycle_starts.append(timestamp)
                 self._status = PWMStatus.ON
                 self._last_update = timestamp
                 self._waiting_for_flame_on = not device_state.flame_active
@@ -257,6 +256,7 @@ class PWM:
                     self._last_update = timestamp
                     self._flame_on_at = timestamp
                     self._waiting_for_flame_on = False
+                    self._cycle_starts.append(timestamp)
                     _LOGGER.info("PWM ON phase synced to flame ignition.")
                     return
                 elif elapsed < PWM_IGNITION_TIMEOUT_SECONDS:
@@ -295,10 +295,19 @@ class PWM:
 
         self._effective_on_temperature = 0.3 * flow_temperature + 0.7 * self._effective_on_temperature
 
+    def raise_floor(self, flow_temperature: Optional[float]) -> None:
+        """Lift the boiler floor to a flow temperature the boiler overshot at."""
+        if flow_temperature is None or flow_temperature <= (self._effective_on_temperature or 0.0):
+            return
+
+        self._effective_on_temperature = flow_temperature
+        _LOGGER.debug("Raised boiler floor to %.1f°C", flow_temperature)
+
     def on_cycle_end(self, cycle: "Cycle") -> None:
         """Adjust PWM enablement based on the last completed cycle classification."""
         if cycle.control_mode == CycleControlMode.CONTINUOUS:
             if cycle.classification == CycleClassification.OVERSHOOT:
+                self.raise_floor(cycle.tail.flow_temperature.p90)
                 return self.enable()
 
         if cycle.control_mode == CycleControlMode.PWM:

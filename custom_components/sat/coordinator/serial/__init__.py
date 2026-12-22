@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from typing import Any, Optional
+from typing import Any, Awaitable, Callable, Optional
 
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
@@ -215,54 +215,54 @@ class SatSerialCoordinator(SatDataUpdateCoordinator):
         await super().async_will_remove_from_hass()
 
     async def async_set_control_setpoint(self, value: float) -> None:
-        if not self._config.simulation.enabled:
-            await self._api.set_control_setpoint(value)
+        await self._async_send(self._api.set_control_setpoint, value)
 
         await super().async_set_control_setpoint(value)
 
     async def async_set_control_hot_water_setpoint(self, value: float) -> None:
-        if not self._config.simulation.enabled:
-            await self._api.set_dhw_setpoint(value)
+        await self._async_send(self._api.set_dhw_setpoint, value)
 
         await super().async_set_control_hot_water_setpoint(value)
 
     async def async_set_hot_water_enabled(self, enabled: bool) -> None:
-        if not self._config.simulation.enabled:
-            await self._api.set_hot_water_ovrd(1 if enabled else 0)
+        await self._async_send(self._api.set_hot_water_ovrd, 1 if enabled else 0)
 
         await super().async_set_hot_water_enabled(enabled)
 
     async def async_set_control_thermostat_setpoint(self, value: float) -> None:
-        if not self._config.simulation.enabled:
-            await self._api.set_target_temp(value)
+        await self._async_send(self._api.set_target_temp, value)
 
         await super().async_set_control_thermostat_setpoint(value)
 
     async def async_set_heater_state(self, state: HeaterState) -> None:
-        if not self._config.simulation.enabled:
-            await self._api.set_ch_enable_bit(1 if state == HeaterState.ON else 0)
+        await self._async_send(self._api.set_ch_enable_bit, 1 if state == HeaterState.ON else 0)
 
         await super().async_set_heater_state(state)
 
     async def async_set_control_max_relative_modulation(self, value: int) -> None:
-        if not self._config.simulation.enabled:
-            await self._api.set_max_relative_mod(value)
+        await self._async_send(self._api.set_max_relative_mod, value)
 
         await super().async_set_control_max_relative_modulation(value)
 
     async def async_set_control_max_setpoint(self, value: float) -> None:
-        if not self._config.simulation.enabled:
-            await self._api.set_max_ch_setpoint(value)
+        await self._async_send(self._api.set_max_ch_setpoint, value)
 
         await super().async_set_control_max_setpoint(value)
 
     async def _async_release(self) -> None:
         """Hand the boiler back to the thermostat on the gateway."""
+        await self._async_send(self._api.set_control_setpoint, 0)
+        await self._async_send(self._api.set_max_relative_mod, "-")
+
+    async def _async_send(self, command: Callable[[Any], Awaitable[Any]], value: Any) -> None:
+        """Send a command to the gateway, unless SAT is simulating."""
         if self._config.simulation.enabled:
             return
 
-        await self._api.set_control_setpoint(0)
-        await self._api.set_max_relative_mod("-")
+        try:
+            await command(value)
+        except ValueError as error:
+            _LOGGER.warning("Gateway at %s gave an unreadable reply to %s(%s): %r", self._port, command.__name__, value, str(error))
 
     async def _graceful_disconnect(self) -> None:
         try:

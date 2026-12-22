@@ -7,7 +7,9 @@
     "error": {
       "invalid_device": "Este é um dispositivo inválido.",
       "connection": "Não foi possível ligar ao gateway.",
-      "rooms_required": "Sem sensor interno é necessário pelo menos um quarto, pois os quartos são então a única fonte de demanda de aquecimento."
+      "rooms_required": "Sem sensor interno é necessário pelo menos um quarto, pois os quartos são então a única fonte de demanda de aquecimento.",
+      "heater_or_setpoint_required": "Selecione uma entidade de aquecimento, uma entidade de setpoint ou ambas.",
+      "required_with_setpoint": "Obrigatório quando uma entidade de setpoint está selecionada."
     },
     "step": {
       "areas": {
@@ -33,9 +35,11 @@
       },
       "heating_system": {
         "data": {
+          "heat_source": "Fonte de Calor",
           "heating_system": "Sistema"
         },
         "data_description": {
+          "heat_source": "Escolha o que produz o calor. Uma bomba de calor recebe tempos mínimos de funcionamento mais longos e menos ciclos por hora.",
           "heating_system": "Escolha o sistema que corresponde aos seus emissores de calor."
         },
         "description": "Selecionar o tipo correto de sistema de aquecimento é importante para que o SAT controle com precisão a temperatura e otimize o desempenho. Escolha a opção que corresponde à sua configuração para assegurar regulação adequada da temperatura em toda a sua casa.",
@@ -164,6 +168,46 @@
         "description": "Escolha a entidade de controle e defina a temperatura. Para caldeiras de água quente, use a temperatura da caldeira; para aquecimento elétrico, use 100.",
         "title": "Termóstato PID com Modulação por Largura de Pulso (LIGA/DESLIGA)"
       },
+      "entities": {
+        "data": {
+          "name": "Nome",
+          "heater_entity_id": "Entidade de Aquecimento",
+          "setpoint_entity_id": "Entidade de Setpoint",
+          "flame_entity_id": "Entidade de Chama",
+          "flow_temperature_entity_id": "Entidade de Temperatura de Ida",
+          "return_temperature_entity_id": "Entidade de Temperatura de Retorno",
+          "relative_modulation_entity_id": "Entidade de Modulação Relativa",
+          "maximum_relative_modulation_entity_id": "Entidade de Modulação Relativa Máxima",
+          "maximum_setpoint_entity_id": "Entidade de Setpoint Máximo",
+          "pressure_entity_id": "Entidade de Pressão",
+          "hot_water_active_entity_id": "Entidade de Água Quente Ativa",
+          "hot_water_enabled_entity_id": "Entidade de Água Quente Ativada",
+          "hot_water_setpoint_entity_id": "Entidade de Setpoint de Água Quente",
+          "fault_entity_id": "Entidade de Avaria",
+          "fault_code_entity_id": "Entidade de Código de Avaria",
+          "minimum_setpoint": "Definição de Temperatura"
+        },
+        "data_description": {
+          "name": "Nome exibido no Home Assistant.",
+          "heater_entity_id": "Interruptor, válvula ou input_boolean que liga e desliga o aquecimento central. Sem esta entidade, o aquecimento é desligado baixando o setpoint para o mínimo.",
+          "setpoint_entity_id": "Entidade number que define a temperatura de ida a que a caldeira aquece.",
+          "flame_entity_id": "Sensor binário que está ligado enquanto o queimador ou o compressor funciona. Obrigatório com uma entidade de setpoint.",
+          "flow_temperature_entity_id": "Sensor com a temperatura da água que sai da caldeira. Obrigatório com uma entidade de setpoint.",
+          "return_temperature_entity_id": "Sensor com a temperatura da água que regressa à caldeira.",
+          "relative_modulation_entity_id": "Sensor com o nível de modulação atual em percentagem.",
+          "maximum_relative_modulation_entity_id": "Entidade number que limita o nível de modulação em percentagem.",
+          "maximum_setpoint_entity_id": "Entidade number que limita a temperatura de ida na própria caldeira.",
+          "pressure_entity_id": "Sensor com a pressão da água do sistema de aquecimento.",
+          "hot_water_active_entity_id": "Sensor binário que está ligado enquanto a caldeira aquece água quente sanitária.",
+          "hot_water_enabled_entity_id": "Interruptor ou input_boolean que permite à caldeira aquecer água quente sanitária.",
+          "hot_water_setpoint_entity_id": "Entidade number que define a temperatura da água quente sanitária.",
+          "fault_entity_id": "Sensor binário que está ligado enquanto a caldeira comunica uma avaria.",
+          "fault_code_entity_id": "Sensor com o código de avaria comunicado pela caldeira.",
+          "minimum_setpoint": "Usado apenas sem entidade de setpoint: a temperatura da caldeira para sistemas de água quente; use 100 para aquecimento elétrico."
+        },
+        "description": "Associe as entidades de uma integração existente (por exemplo ebusd, Modbus ou uma integração do fabricante) ao que o SAT lê e controla. Apenas com uma entidade de aquecimento, o SAT liga e desliga o aquecimento; com uma entidade de setpoint, o SAT regula a temperatura de ida. Tudo o resto é opcional e ativa a função correspondente.",
+        "title": "Caldeira através de entidades do Home Assistant"
+      },
       "user": {
         "description": "SAT é um termostato inteligente capaz de autoajustar-se para otimizar o controle de temperatura. Escolha o modo que corresponde ao seu sistema de aquecimento.",
         "menu_options": {
@@ -171,7 +215,8 @@
           "serial": "Gateway Serial (ex.: OpenTherm)",
           "esphome": "ESPHome (Serviços e sensores do sistema)",
           "simulator": "Gateway Simulado (Apenas para desenvolvedores)",
-          "switch": "Termostato PID (Modo Modulação por Largura de Pulso Ligado/Desligado)"
+          "switch": "Termostato PID (Modo Modulação por Largura de Pulso Ligado/Desligado)",
+          "entities": "Entidades do Home Assistant (qualquer integração de caldeira)"
         },
         "title": "Smart Autotune Thermostat (SAT)"
       },
@@ -199,6 +244,8 @@
           "maximum_boiler_pressure": "Pressão máxima da caldeira",
           "maximum_pressure_drop_rate": "Queda de pressão máxima por hora",
           "pressure_max_value_age": "Idade máxima do valor de pressão",
+          "residual_heat_compensation": "Compensação do calor residual",
+          "valve_control": "Controlo das válvulas",
           "simulation": "Simulação",
           "solar_gain_compensation": "Compensação de ganho solar",
           "solar_gain_freeze_integral": "Congelar integral durante ganho solar",
@@ -215,6 +262,7 @@
           "maximum_consumption": "Consumo de gás na modulação máxima, usado para estimar o consumo.",
           "maximum_relative_modulation": "Limita a porcentagem de modulação da caldeira (0–100) para restringir a potência máxima.",
           "minimum_consumption": "Consumo de gás na modulação mínima, usado para estimar o consumo.",
+          "residual_heat_compensation": "Enquanto uma divisão aquece para um objetivo mais alto, reduzir o aquecimento mais cedo, tanto quanto a divisão costuma continuar a aquecer depois, para que atinja o objetivo sem o ultrapassar.",
           "solar_gain_compensation": "Reduz o aquecimento solicitado quando a temperatura interna sobe rapidamente devido a provável luz solar.",
           "solar_gain_freeze_integral": "Evita acúmulo integral enquanto a compensação de ganho solar está ativa.",
           "solar_gain_min_elevation": "Elevação solar mínima (graus) necessária antes de a detecção de ganho solar poder atuar.",
@@ -244,6 +292,7 @@
           "maximum_setpoint": "Setpoint Máximo",
           "proportional": "Proporcional (kP)",
           "window_sensors": "Sensores de Contato",
+          "window_drop_detection": "Detetar janelas abertas pelas quedas de temperatura",
           "heating_mode": "Modo de Aquecimento"
         },
         "data_description": {
@@ -252,7 +301,8 @@
           "integral": "O termo integral (kI) no controlador PID, responsável por reduzir o erro em regime permanente.",
           "maximum_setpoint": "A temperatura ótima para operação eficiente da caldeira.",
           "proportional": "O termo proporcional (kP) no controlador PID, responsável pela resposta imediata a erros.",
-          "window_sensors": "Sensores de Contato que ativam o sistema para reagir quando uma janela ou porta está aberta por um período de tempo."
+          "window_sensors": "Sensores de Contato que ativam o sistema para reagir quando uma janela ou porta está aberta por um período de tempo.",
+          "window_drop_detection": "Considera que há uma janela aberta quando a temperatura de uma divisão desce 0,5 °C em 10 minutos enquanto está abaixo do seu objetivo. A divisão deixa de pedir calor até voltar a subir 0,2 °C, ou durante 30 minutos no máximo. Funciona melhor com um sensor de ambiente afastado do radiador."
         },
         "description": "Configurações principais de controle de aquecimento (limites, curva, sensores).",
         "title": "Geral"
@@ -263,7 +313,8 @@
           "general": "Geral",
           "presets": "Predefinições",
           "system_configuration": "Configuração do Sistema",
-          "room_presets": "Predefinições por quarto"
+          "room_presets": "Predefinições por quarto",
+          "room_sensors": "Sensores das divisões"
         }
       },
       "presets": {
@@ -326,6 +377,10 @@
           "fixed": "As predefinições nunca alteram a temperatura alvo deste quarto.",
           "own": "Apenas as predefinições assinaladas usam a temperatura definida abaixo; as restantes seguem a predefinição da casa."
         }
+      },
+      "room_sensors": {
+        "title": "Sensores das divisões",
+        "description": "Escolha o sensor de temperatura de cada divisão e radiador. A temperatura da divisão é então lida a partir desse sensor e já não da entidade climate, e o controlo das válvulas envia-a à válvula. Deixe uma divisão vazia para continuar a usar a sua entidade climate."
       }
     }
   },
@@ -373,6 +428,18 @@
     "room_fault": {
       "title": "{room} comunica um problema de válvula",
       "description": "O dispositivo em {room} de {name} comunica um alarme de válvula. Verifique a instalação, a calibração e a ligação a qualquer sensor de temperatura externo."
+    },
+    "room_not_warming": {
+      "title": "{room} não aquece",
+      "description": "{room} de {name} ficou mais de 1 °C abaixo do seu objetivo durante duas horas de aquecimento sem aquecer. Verifique se o radiador aquece, se a válvula está presa ou as pilhas gastas, se há ar no radiador e se a caldeira acende."
+    },
+    "room_unwanted_heat": {
+      "title": "{room} continua a aquecer acima do seu objetivo",
+      "description": "{room} de {name} está mais de 1 °C acima do seu objetivo e continua a aquecer enquanto a caldeira aquece outras divisões. A válvula do radiador pode estar presa na posição aberta ou não fechar totalmente. Outra fonte de calor na divisão tem o mesmo efeito."
+    },
+    "valve_not_calibrated": {
+      "title": "A válvula de {room} não está calibrada",
+      "description": "A válvula de radiador de {room} de {name} comunica que não está calibrada, pelo que pode não abrir ou fechar por completo. Inicie a calibração na válvula ou a partir da página do dispositivo. Este aviso desaparece sozinho assim que a válvula comunicar que está calibrada."
     },
     "control_loop_stalled": {
       "title": "O controlo do aquecimento deixou de responder",
@@ -431,6 +498,14 @@
         "sleep": "Dormir",
         "away": "Ausente",
         "activity": "Atividade"
+      }
+    },
+    "valve_control": {
+      "options": {
+        "off": "Desligado",
+        "temperature": "Enviar a temperatura da divisão",
+        "steering": "Enviar a temperatura da divisão e fechar mais cedo",
+        "opening": "Definir a abertura da válvula onde possível"
       }
     }
   }

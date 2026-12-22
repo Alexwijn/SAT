@@ -258,7 +258,8 @@ def test_register_event_listeners_is_idempotent(monkeypatch, demand_control):
     assert calls == first_counts
 
 
-def test_control_pid_freezes_integral_when_solar_gain_detected(monkeypatch, hass, demand_control):
+@pytest.mark.parametrize(("target", "frozen"), [(20.0, True), (21.0, False)])
+def test_control_pid_freezes_integral_when_solar_gain_detected(monkeypatch, hass, demand_control, target, frozen):
     _update_climate_config(demand_control, options={
         CONF_SOLAR_GAIN_COMPENSATION: True,
         CONF_SOLAR_GAIN_FREEZE_INTEGRAL: True,
@@ -267,7 +268,7 @@ def test_control_pid_freezes_integral_when_solar_gain_detected(monkeypatch, hass
     })
 
     now = dt_util.utcnow()
-    demand_control._target_temperature = 21.0
+    demand_control._target_temperature = target
     demand_control._hvac_mode = HVACMode.HEAT
     hass.states.async_set("sensor.test_inside_sensor", "20.0")
     hass.states.async_set("sensor.test_outside_sensor", "5")
@@ -284,7 +285,7 @@ def test_control_pid_freezes_integral_when_solar_gain_detected(monkeypatch, hass
     hass.states.async_set("sensor.test_inside_sensor", "20.3")
     demand_control.control_pid(now + timedelta(minutes=15))
 
-    assert calls[-1] is True
+    assert calls[-1] is frozen
 
 
 async def test_reset_integral_entity_service(hass, climate, demand_control):
@@ -650,3 +651,31 @@ async def test_frost_protection_is_not_blocked_by_being_off(demand_control):
     demand_control._frost_protection_active = True
 
     assert demand_control.heating_blocked_by is None
+
+
+async def test_integral_and_curve_advice_follow_a_changed_coefficient(hass, climate, demand_control, entry, domains, data, options, config):
+    now = dt_util.utcnow()
+    shape = HeatingCurve.calculate(20.0, 0.0)
+    state = TemperatureState(entity_id=climate.entity_id, current=19.0, setpoint=20.0, last_reported=now, last_updated=now, last_changed=now)
+
+    for index in range(3):
+        demand_control.curve_advisor.record(HeatingCurveAdviceSample(shape=shape, timestamp=timestamp() - 3600.0 + index * 60.0, correction=6.0))
+
+    demand_control.pid._integral = 6.0
+    await demand_control.pid._async_save_state()
+    await demand_control.curve_advisor._store.async_save(demand_control.curve_advisor._data_to_save())
+
+    hass.config_entries.async_update_entry(entry, options={**entry.options, CONF_HEATING_CURVE_COEFFICIENT: 2.8})
+    await hass.async_block_till_done()
+
+    reloaded = hass.data[DOMAIN][entry.entry_id].demand_control
+    assert reloaded is not demand_control
+    assert reloaded.pid.integral == 6.0
+
+    reloaded.heating_curve.update(20.0, 0.0)
+    reloaded.pid.update(state)
+    await hass.async_block_till_done()
+
+    assert reloaded.pid.integral == 2.0
+    assert reloaded.curve_advisor.advice.sample_count == 3
+    assert reloaded.curve_advisor.advice.median_raw_correction == 2.0

@@ -3,11 +3,12 @@ import traceback
 
 from homeassistant.components.climate import PRESET_HOME
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import EVENT_HOMEASSISTANT_STOP
+from homeassistant.const import EVENT_HOMEASSISTANT_STOP, __version__ as HOME_ASSISTANT_VERSION
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry, entity_registry
 from homeassistant.helpers.restore_state import DATA_RESTORE_STATE
 from homeassistant.helpers.storage import Store
+from homeassistant.loader import async_get_integration
 from sentry_sdk import Client, get_global_scope
 
 from .const import (
@@ -27,7 +28,8 @@ from .entry_stores import EntryStores
 from .heating_control import SatHeatingControl
 
 _LOGGER: logging.Logger = logging.getLogger(__name__)
-PLATFORMS = ["climate", "sensor", "number", "binary_sensor", "water_heater"]
+SENTRY_TAG_HOME_ASSISTANT = "home_assistant"
+PLATFORMS =["climate", "sensor", "number", "binary_sensor", "water_heater"]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -50,8 +52,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     try:
         if config.error_monitoring_enabled:
+            integration = await async_get_integration(hass, DOMAIN)
+
             def create_sentry_client() -> None:
-                entry_data.sentry = initialize_sentry()
+                entry_data.sentry = initialize_sentry(f"{DOMAIN}@{integration.version}")
 
             await hass.async_add_executor_job(create_sentry_client)
     except Exception as error:
@@ -231,6 +235,11 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         if entry.version < 13:
             new_options[CONF_ROOM_PRESETS] = async_migrate_room_presets(hass, entry, new_data.get(CONF_ROOMS) or [], new_options.get(CONF_ROOM_PRESETS) or {})
 
+        if entry.version < 14:
+            if new_data.get("heating_system") == "heat_pump":
+                new_data["heat_source"] = "heat_pump"
+                new_data["heating_system"] = "radiators"
+
         hass.config_entries.async_update_entry(entry, version=SatFlowHandler.VERSION, data=new_data, options=new_options)
 
     _LOGGER.info("Migration to version %s successful", entry.version)
@@ -299,7 +308,7 @@ async def async_migrate_identifiers(hass: HomeAssistant, entry: ConfigEntry, con
     device_reg.async_update_device(device.id, new_identifiers={(DOMAIN, config.entry_id)})
 
 
-def initialize_sentry() -> Client:
+def initialize_sentry(release: str) -> Client:
     """Initialize Sentry synchronously in an offloaded executor job."""
 
     def exception_filter(event, hint):
@@ -312,6 +321,7 @@ def initialize_sentry() -> Client:
 
             # Check if the exception originates from the SAT custom component
             if any("custom_components/sat/" in frame.filename for frame in stack):
+                event.setdefault("tags", {})[SENTRY_TAG_HOME_ASSISTANT] = HOME_ASSISTANT_VERSION
                 return event
 
         # Ignore exceptions not related to SAT
@@ -319,6 +329,7 @@ def initialize_sentry() -> Client:
 
     # Configure the Sentry client
     client = Client(
+        release=release,
         traces_sample_rate=1.0,
         before_send=exception_filter,
         dsn="https://144b75a0111295466e4f7f438ee79bbe@o4508432869621760.ingest.de.sentry.io/4508432872898640",

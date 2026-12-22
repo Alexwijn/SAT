@@ -17,6 +17,7 @@ from .cycles import Cycle
 from .cycles.const import TARGET_MIN_ON_TIME_SECONDS
 from .device import DeviceState
 from .entry_data import SatConfig
+from .helpers import float_value
 from .types import CycleKind
 
 _LOGGER = logging.getLogger(__name__)
@@ -73,6 +74,12 @@ class BoilerHealthAccumulator:
     on_seconds: list[float] = field(default_factory=list)
     flow_return_deltas: list[float] = field(default_factory=list)
     outside_temperatures: list[float] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        self.pressures = [value for value in map(float_value, self.pressures) if value is not None]
+        self.on_seconds = [value for value in map(float_value, self.on_seconds) if value is not None]
+        self.flow_return_deltas = [value for value in map(float_value, self.flow_return_deltas) if value is not None]
+        self.outside_temperatures = [value for value in map(float_value, self.outside_temperatures) if value is not None]
 
     def to_day(self) -> BoilerHealthDay:
         return BoilerHealthDay(
@@ -314,7 +321,7 @@ class BoilerHealthMonitor:
         """Track the day rollover and sample the pressure while the boiler is cold."""
         accumulator = self._accumulator(now)
 
-        if pressure is None or state.flame_active or state.flow_temperature is None:
+        if float_value(pressure) is None or state.flame_active or state.flow_temperature is None:
             return
 
         if state.flow_temperature > COLD_BOILER_MAXIMUM_CELSIUS:
@@ -336,10 +343,10 @@ class BoilerHealthMonitor:
         accumulator = self._accumulator(cycle.end)
         accumulator.on_seconds.append(cycle.duration)
 
-        if (delta := cycle.metrics.flow_return_delta.p50) is not None:
+        if float_value(delta := cycle.metrics.flow_return_delta.p50) is not None:
             accumulator.flow_return_deltas.append(delta)
 
-        if outside_temperature is not None:
+        if float_value(outside_temperature) is not None:
             accumulator.outside_temperatures.append(outside_temperature)
 
         self._schedule_save(cycle.end)

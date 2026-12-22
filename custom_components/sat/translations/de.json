@@ -7,7 +7,9 @@
     "error": {
       "invalid_device": "Dies ist ein ungültiges Gerät.",
       "connection": "Verbindung zum Gateway konnte nicht hergestellt werden.",
-      "rooms_required": "Ohne Innensensor ist mindestens ein Zimmer erforderlich, da die Zimmer dann die einzige Quelle für den Wärmebedarf sind."
+      "rooms_required": "Ohne Innensensor ist mindestens ein Zimmer erforderlich, da die Zimmer dann die einzige Quelle für den Wärmebedarf sind.",
+      "heater_or_setpoint_required": "Wählen Sie eine Heizungsentität, eine Sollwert-Entität oder beide.",
+      "required_with_setpoint": "Erforderlich, wenn eine Sollwert-Entität gewählt ist."
     },
     "step": {
       "areas": {
@@ -33,9 +35,11 @@
       },
       "heating_system": {
         "data": {
+          "heat_source": "Wärmeerzeuger",
           "heating_system": "System"
         },
         "data_description": {
+          "heat_source": "Wählen Sie, was die Wärme erzeugt. Eine Wärmepumpe erhält längere Mindestlaufzeiten und weniger Zyklen pro Stunde.",
           "heating_system": "Wählen Sie das System, das zu Ihren Heizflächen passt."
         },
         "description": "Die Auswahl des richtigen Heizsystemtyps ist wichtig, damit SAT die Temperatur genau steuern und die Leistung optimieren kann. Wählen Sie die Option, die zu Ihrer Einrichtung passt, um eine ordnungsgemäße Temperaturregelung in Ihrem Zuhause zu gewährleisten.",
@@ -164,6 +168,46 @@
         "description": "Wählen Sie die Steuereinheit und legen Sie die Temperatur fest. Für Warmwasserboiler die Kesseltemperatur, für elektrische Heizung 100.",
         "title": "PID-Thermostat mit Pulsweitenmodulation (EIN/AUS)"
       },
+      "entities": {
+        "data": {
+          "name": "Name",
+          "heater_entity_id": "Heizungsentität",
+          "setpoint_entity_id": "Sollwert-Entität",
+          "flame_entity_id": "Flammen-Entität",
+          "flow_temperature_entity_id": "Entität Vorlauftemperatur",
+          "return_temperature_entity_id": "Entität Rücklauftemperatur",
+          "relative_modulation_entity_id": "Entität relative Modulation",
+          "maximum_relative_modulation_entity_id": "Entität maximale relative Modulation",
+          "maximum_setpoint_entity_id": "Entität maximaler Sollwert",
+          "pressure_entity_id": "Druck-Entität",
+          "hot_water_active_entity_id": "Entität Warmwasser aktiv",
+          "hot_water_enabled_entity_id": "Entität Warmwasser freigegeben",
+          "hot_water_setpoint_entity_id": "Entität Warmwasser-Sollwert",
+          "fault_entity_id": "Störungs-Entität",
+          "fault_code_entity_id": "Entität Störungscode",
+          "minimum_setpoint": "Temperatureinstellung"
+        },
+        "data_description": {
+          "name": "Anzeigename in Home Assistant.",
+          "heater_entity_id": "Schalter, Ventil oder input_boolean, der die Zentralheizung ein- und ausschaltet. Ohne diese Entität wird die Heizung ausgeschaltet, indem der Sollwert auf sein Minimum gesenkt wird.",
+          "setpoint_entity_id": "Number-Entität, die die Vorlauftemperatur vorgibt, auf die der Kessel heizt.",
+          "flame_entity_id": "Binärsensor, der eingeschaltet ist, solange der Brenner oder Kompressor läuft. Erforderlich bei einer Sollwert-Entität.",
+          "flow_temperature_entity_id": "Sensor mit der Temperatur des Wassers, das den Kessel verlässt. Erforderlich bei einer Sollwert-Entität.",
+          "return_temperature_entity_id": "Sensor mit der Temperatur des Wassers, das zum Kessel zurückfließt.",
+          "relative_modulation_entity_id": "Sensor mit dem aktuellen Modulationsgrad in Prozent.",
+          "maximum_relative_modulation_entity_id": "Number-Entität, die den Modulationsgrad in Prozent begrenzt.",
+          "maximum_setpoint_entity_id": "Number-Entität, die die Vorlauftemperatur am Kessel selbst begrenzt.",
+          "pressure_entity_id": "Sensor mit dem Wasserdruck der Heizungsanlage.",
+          "hot_water_active_entity_id": "Binärsensor, der eingeschaltet ist, solange der Kessel Warmwasser bereitet.",
+          "hot_water_enabled_entity_id": "Schalter oder input_boolean, der dem Kessel die Warmwasserbereitung erlaubt.",
+          "hot_water_setpoint_entity_id": "Number-Entität, die die Warmwassertemperatur vorgibt.",
+          "fault_entity_id": "Binärsensor, der eingeschaltet ist, solange der Kessel eine Störung meldet.",
+          "fault_code_entity_id": "Sensor mit dem Störungscode, den der Kessel meldet.",
+          "minimum_setpoint": "Nur ohne Sollwert-Entität verwendet: die Kesseltemperatur für Warmwassersysteme; für elektrische Heizung 100."
+        },
+        "description": "Ordnen Sie die Entitäten einer bestehenden Integration (zum Beispiel ebusd, Modbus oder eine Herstellerintegration) dem zu, was SAT ausliest und steuert. Mit nur einer Heizungsentität schaltet SAT die Heizung ein und aus; mit einer Sollwert-Entität regelt SAT die Vorlauftemperatur. Alles andere ist optional und aktiviert die jeweilige Funktion.",
+        "title": "Kessel über Home Assistant-Entitäten"
+      },
       "user": {
         "description": "SAT ist ein intelligentes Thermostat, das sich selbst optimieren kann, um die Temperaturregelung zu verbessern. Wählen Sie den Modus, der zu Ihrem Heizsystem passt.",
         "menu_options": {
@@ -171,7 +215,8 @@
           "serial": "Serielles Gateway (z. B. OpenTherm)",
           "esphome": "ESPHome (Systemdienste und Sensoren)",
           "simulator": "Simuliertes Gateway (nur für Entwickler)",
-          "switch": "PID-Thermostat (Pulsweitenmodulation Ein/Aus-Modus)"
+          "switch": "PID-Thermostat (Pulsweitenmodulation Ein/Aus-Modus)",
+          "entities": "Home Assistant-Entitäten (beliebige Kesselintegration)"
         },
         "title": "Smart Autotune Thermostat (SAT)"
       },
@@ -199,6 +244,8 @@
           "maximum_boiler_pressure": "Maximaler Kesseldruck",
           "maximum_pressure_drop_rate": "Maximaler Druckabfall pro Stunde",
           "pressure_max_value_age": "Maximales Alter des Druckwerts",
+          "residual_heat_compensation": "Restwärme-Kompensation",
+          "valve_control": "Ventilsteuerung",
           "simulation": "Simulation",
           "solar_gain_compensation": "Solargewinn-Kompensation",
           "solar_gain_freeze_integral": "Integral bei Solargewinn einfrieren",
@@ -215,6 +262,7 @@
           "maximum_consumption": "Gasverbrauch bei maximaler Modulation, zur Verbrauchsschätzung.",
           "maximum_relative_modulation": "Begrenzt die Modulation des Kessels in Prozent (0–100), um die Maximalleistung zu begrenzen.",
           "minimum_consumption": "Gasverbrauch bei minimaler Modulation, zur Verbrauchsschätzung.",
+          "residual_heat_compensation": "Beim Aufheizen auf eine höhere Zieltemperatur früher nachlassen, und zwar um so viel, wie sich der Raum danach erfahrungsgemäß noch von selbst erwärmt, damit er die Zieltemperatur trifft statt sie zu überschreiten.",
           "solar_gain_compensation": "Reduziert die angeforderte Heizleistung, wenn die Innentemperatur durch Sonneneinstrahlung schnell steigt.",
           "solar_gain_freeze_integral": "Verhindert das Aufschaukeln des Integralanteils, während die Solargewinn-Kompensation aktiv ist.",
           "solar_gain_min_elevation": "Minimale Sonnenhöhe (Grad), bevor die Solargewinn-Erkennung auslösen kann.",
@@ -244,6 +292,7 @@
           "maximum_setpoint": "Maximaler Sollwert",
           "proportional": "Proportional (kP)",
           "window_sensors": "Kontaktsensoren",
+          "window_drop_detection": "Offene Fenster an Temperaturabfällen erkennen",
           "heating_mode": "Heizbetrieb"
         },
         "data_description": {
@@ -252,7 +301,8 @@
           "integral": "Der Integral term (kI) im PID-Regler, verantwortlich für die Reduzierung des stationären Fehlers.",
           "maximum_setpoint": "Die optimale Temperatur für einen effizienten Kesselbetrieb.",
           "proportional": "Der proportionale Term (kP) im PID-Regler, verantwortlich für die sofortige Reaktion auf Fehler.",
-          "window_sensors": "Kontaktsensoren, die das System auslösen, wenn ein Fenster oder eine Tür für eine bestimmte Zeit geöffnet ist."
+          "window_sensors": "Kontaktsensoren, die das System auslösen, wenn ein Fenster oder eine Tür für eine bestimmte Zeit geöffnet ist.",
+          "window_drop_detection": "Ein Fenster gilt als offen, wenn die Temperatur eines Raums innerhalb von 10 Minuten um 0,5 °C fällt, während er unter seiner Zieltemperatur liegt. Der Raum fordert keine Wärme mehr an, bis er wieder um 0,2 °C wärmer geworden ist, höchstens jedoch 30 Minuten lang. Funktioniert am besten mit einem Raumsensor, der nicht am Heizkörper sitzt."
         },
         "description": "Kern-Einstellungen für die Heizungsregelung (Grenzen, Heizkurve, Sensoren).",
         "title": "Allgemein"
@@ -263,7 +313,8 @@
           "general": "Allgemein",
           "presets": "Voreinstellungen",
           "system_configuration": "Systemkonfiguration",
-          "room_presets": "Zimmer-Voreinstellungen"
+          "room_presets": "Zimmer-Voreinstellungen",
+          "room_sensors": "Raumsensoren"
         }
       },
       "presets": {
@@ -326,6 +377,10 @@
           "fixed": "Voreinstellungen ändern die Zieltemperatur dieses Zimmers nie.",
           "own": "Nur die angekreuzten Voreinstellungen verwenden die unten eingestellte Temperatur; die anderen folgen der Voreinstellung des Hauses."
         }
+      },
+      "room_sensors": {
+        "title": "Raumsensoren",
+        "description": "Wähle den Temperatursensor jedes Raums und Heizkörpers. Die Raumtemperatur wird dann von diesem Sensor gelesen und nicht mehr von der Climate-Entität, und die Ventilsteuerung sendet sie an das Ventil. Lass einen Raum leer, um weiter seine Climate-Entität zu verwenden."
       }
     }
   },
@@ -373,6 +428,18 @@
     "room_fault": {
       "title": "{room} meldet ein Ventilproblem",
       "description": "Das Gerät in {room} von {name} meldet einen Ventilalarm. Prüfen Sie die Montage, die Kalibrierung und die Verbindung zu einem externen Temperatursensor."
+    },
+    "room_not_warming": {
+      "title": "{room} wird nicht warm",
+      "description": "{room} von {name} ist während zwei Stunden Heizbetrieb mehr als 1 °C unter der Zieltemperatur geblieben, ohne wärmer zu werden. Prüfe, ob der Heizkörper warm wird, ob das Ventil klemmt oder die Batterien leer sind, ob Luft im Heizkörper ist und ob der Kessel zündet."
+    },
+    "room_unwanted_heat": {
+      "title": "{room} wird über die Zieltemperatur hinaus wärmer",
+      "description": "{room} von {name} liegt mehr als 1 °C über der Zieltemperatur und wird weiter wärmer, während der Kessel für andere Räume heizt. Das Heizkörperventil klemmt möglicherweise in offener Stellung oder schließt nicht vollständig. Eine andere Wärmequelle im Raum hat dieselbe Wirkung."
+    },
+    "valve_not_calibrated": {
+      "title": "Das Ventil von {room} ist nicht kalibriert",
+      "description": "Das Heizkörperventil von {room} von {name} meldet, dass es nicht kalibriert ist, und öffnet oder schließt deshalb möglicherweise nicht vollständig. Starte die Kalibrierung am Ventil oder über seine Geräteseite. Die Meldung verschwindet von selbst, sobald das Ventil meldet, dass es kalibriert ist."
     },
     "control_loop_stalled": {
       "title": "Heizungsregelung reagiert nicht mehr",
@@ -431,6 +498,14 @@
         "sleep": "Schlafen",
         "away": "Abwesend",
         "activity": "Aktivität"
+      }
+    },
+    "valve_control": {
+      "options": {
+        "off": "Aus",
+        "temperature": "Raumtemperatur senden",
+        "steering": "Raumtemperatur senden und früh schließen",
+        "opening": "Ventilöffnung setzen, wo möglich"
       }
     }
   }

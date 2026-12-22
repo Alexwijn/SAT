@@ -7,7 +7,9 @@
     "error": {
       "invalid_device": "Toto je neplatné zariadenie.",
       "connection": "Nedá sa pripojiť k gateway.",
-      "rooms_required": "Bez vnútorného senzora je potrebná aspoň jedna izba, pretože izby sú potom jediným zdrojom požiadavky na vykurovanie."
+      "rooms_required": "Bez vnútorného senzora je potrebná aspoň jedna izba, pretože izby sú potom jediným zdrojom požiadavky na vykurovanie.",
+      "heater_or_setpoint_required": "Vyberte entitu vykurovania, entitu požadovanej hodnoty alebo obe.",
+      "required_with_setpoint": "Povinné, keď je vybraná entita požadovanej hodnoty."
     },
     "step": {
       "areas": {
@@ -33,9 +35,11 @@
       },
       "heating_system": {
         "data": {
+          "heat_source": "Zdroj tepla",
           "heating_system": "Systém"
         },
         "data_description": {
+          "heat_source": "Vyberte, čo vyrába teplo. Tepelné čerpadlo dostane dlhšie minimálne časy chodu a menej cyklov za hodinu.",
           "heating_system": "Vyberte systém, ktorý zodpovedá vašim vykurovacím telesám."
         },
         "description": "Výber správneho typu vykurovacieho systému je pre SAT dôležitý na presné riadenie teploty a optimalizáciu výkonu. Vyberte si možnosť, ktorá zodpovedá vášmu nastaveniu, aby ste zabezpečili správnu reguláciu teploty v celom dome.",
@@ -164,6 +168,46 @@
         "description": "Vyberte riadiacu entitu a nastavte teplotu. Pre kotly na teplú vodu použite teplotu kotla; pre elektrické kúrenie použite 100.",
         "title": "PID termostat s moduláciou šírky impulzu (ON/OFF)"
       },
+      "entities": {
+        "data": {
+          "name": "Názov",
+          "heater_entity_id": "Entita vykurovania",
+          "setpoint_entity_id": "Entita požadovanej hodnoty",
+          "flame_entity_id": "Entita plameňa",
+          "flow_temperature_entity_id": "Entita teploty prívodu",
+          "return_temperature_entity_id": "Entita teploty spiatočky",
+          "relative_modulation_entity_id": "Entita relatívnej modulácie",
+          "maximum_relative_modulation_entity_id": "Entita maximálnej relatívnej modulácie",
+          "maximum_setpoint_entity_id": "Entita maximálnej požadovanej hodnoty",
+          "pressure_entity_id": "Entita tlaku",
+          "hot_water_active_entity_id": "Entita aktívnej teplej vody",
+          "hot_water_enabled_entity_id": "Entita povolenia teplej vody",
+          "hot_water_setpoint_entity_id": "Entita požadovanej hodnoty teplej vody",
+          "fault_entity_id": "Entita poruchy",
+          "fault_code_entity_id": "Entita kódu poruchy",
+          "minimum_setpoint": "Nastavenie teploty"
+        },
+        "data_description": {
+          "name": "Zobrazovaný názov v Home Assistant.",
+          "heater_entity_id": "Prepínač, ventil alebo input_boolean, ktorý zapína a vypína ústredné kúrenie. Bez tejto entity sa vykurovanie vypína znížením požadovanej hodnoty na minimum.",
+          "setpoint_entity_id": "Entita number, ktorá nastavuje teplotu prívodu, na ktorú kotol kúri.",
+          "flame_entity_id": "Binárny senzor, ktorý je zapnutý, kým beží horák alebo kompresor. Povinné s entitou požadovanej hodnoty.",
+          "flow_temperature_entity_id": "Senzor s teplotou vody vystupujúcej z kotla. Povinné s entitou požadovanej hodnoty.",
+          "return_temperature_entity_id": "Senzor s teplotou vody vracajúcej sa do kotla.",
+          "relative_modulation_entity_id": "Senzor s aktuálnou úrovňou modulácie v percentách.",
+          "maximum_relative_modulation_entity_id": "Entita number, ktorá obmedzuje úroveň modulácie v percentách.",
+          "maximum_setpoint_entity_id": "Entita number, ktorá obmedzuje teplotu prívodu priamo na kotle.",
+          "pressure_entity_id": "Senzor s tlakom vody vykurovacieho systému.",
+          "hot_water_active_entity_id": "Binárny senzor, ktorý je zapnutý, kým kotol ohrieva teplú úžitkovú vodu.",
+          "hot_water_enabled_entity_id": "Prepínač alebo input_boolean, ktorý kotlu povoľuje ohrev teplej úžitkovej vody.",
+          "hot_water_setpoint_entity_id": "Entita number, ktorá nastavuje teplotu teplej úžitkovej vody.",
+          "fault_entity_id": "Binárny senzor, ktorý je zapnutý, kým kotol hlási poruchu.",
+          "fault_code_entity_id": "Senzor s kódom poruchy, ktorý kotol hlási.",
+          "minimum_setpoint": "Používa sa len bez entity požadovanej hodnoty: teplota kotla pre systémy s teplou vodou; pre elektrické kúrenie použite 100."
+        },
+        "description": "Priraďte entity existujúcej integrácie (napríklad ebusd, Modbus alebo integrácie výrobcu) k tomu, čo SAT číta a ovláda. Len s entitou vykurovania SAT vykurovanie zapína a vypína; s entitou požadovanej hodnoty SAT reguluje teplotu prívodu. Všetko ostatné je voliteľné a zapína príslušnú funkciu.",
+        "title": "Kotol cez entity Home Assistant"
+      },
       "user": {
         "description": "SAT je inteligentný termostat schopný samonastavenia na optimalizáciu regulácie teploty. Vyberte režim, ktorý zodpovedá vášmu vykurovaciemu systému.",
         "menu_options": {
@@ -171,7 +215,8 @@
           "serial": "Sériová brána (napr. OpenTherm)",
           "esphome": "ESPHome (Systémové služby a senzory)",
           "simulator": "Simulovaná brána (Len pre vývojárov)",
-          "switch": "PID Termostat (modulácia šírky impulzu režim Zap/Vyp)"
+          "switch": "PID Termostat (modulácia šírky impulzu režim Zap/Vyp)",
+          "entities": "Entity Home Assistant (ľubovoľná integrácia kotla)"
         },
         "title": "Smart Autotune Thermostat (SAT)"
       },
@@ -199,6 +244,8 @@
           "maximum_boiler_pressure": "Maximálny tlak kotla",
           "maximum_pressure_drop_rate": "Maximálny pokles tlaku za hodinu",
           "pressure_max_value_age": "Maximálny vek hodnoty tlaku",
+          "residual_heat_compensation": "Kompenzácia zvyškového tepla",
+          "valve_control": "Ovládanie ventilov",
           "simulation": "Simulácia",
           "solar_gain_compensation": "Kompenzácia solárnych ziskov",
           "solar_gain_freeze_integral": "Zmraziť integrál pri solárnom zisku",
@@ -215,6 +262,7 @@
           "maximum_consumption": "Spotreba plynu pri maximálnej modulácii, používa sa na odhad spotreby.",
           "maximum_relative_modulation": "Obmedzí percento modulácie kotla (0–100) na zníženie maximálneho výkonu.",
           "minimum_consumption": "Spotreba plynu pri minimálnej modulácii, používa sa na odhad spotreby.",
+          "residual_heat_compensation": "Počas vykurovania miestnosti na vyššiu cieľovú teplotu ubrať skôr, o toľko, o koľko sa miestnosť potom zvyčajne ešte sama ohreje, aby dosiahla cieľ bez prekročenia.",
           "solar_gain_compensation": "Znižuje požadované kúrenie, keď vnútorná teplota rýchlo stúpa vplyvom pravdepodobného slnečného žiarenia.",
           "solar_gain_freeze_integral": "Zabraňuje wind-up efektu integračnej zložky, keď je aktívna kompenzácia solárnych ziskov.",
           "solar_gain_min_elevation": "Minimálna výška slnka (stupne) potrebná na spustenie detekcie solárnych ziskov.",
@@ -244,6 +292,7 @@
           "maximum_setpoint": "Maximálna požadovaná hodnota",
           "proportional": "Proporcionálna (kP)",
           "window_sensors": "Kontaktné senzory",
+          "window_drop_detection": "Rozpoznávať otvorené okná podľa poklesu teploty",
           "heating_mode": "Režim vykurovania"
         },
         "data_description": {
@@ -252,7 +301,8 @@
           "integral": "Integrálny člen (kI) v regulátore PID, zodpovedný za zníženie chyby v ustálenom stave.",
           "maximum_setpoint": "Optimálna teplota pre efektívnu prevádzku kotla.",
           "proportional": "Proporcionálny člen (kP) v PID regulátore, zodpovedný za okamžitú reakciu na chyby.",
-          "window_sensors": "Kontaktné senzory, ktoré spúšťajú reakciu systému, keď je okno alebo dvere otvorené po určitú dobu."
+          "window_sensors": "Kontaktné senzory, ktoré spúšťajú reakciu systému, keď je okno alebo dvere otvorené po určitú dobu.",
+          "window_drop_detection": "Okno sa považuje za otvorené, keď teplota miestnosti klesne o 0,5 °C do 10 minút, kým je pod svojou cieľovou teplotou. Miestnosť prestane žiadať teplo, kým sa opäť neohreje o 0,2 °C, najviac však na 30 minút. Najlepšie funguje s izbovým snímačom mimo radiátora."
         },
         "description": "Základné nastavenia riadenia kúrenia (limity, krivka, senzory).",
         "title": "Všeobecné"
@@ -263,7 +313,8 @@
           "general": "Všeobecné",
           "presets": "Predvoľby",
           "system_configuration": "Konfigurácia systému",
-          "room_presets": "Predvoľby izieb"
+          "room_presets": "Predvoľby izieb",
+          "room_sensors": "Snímače miestností"
         }
       },
       "presets": {
@@ -326,6 +377,10 @@
           "fixed": "Predvoľby nikdy nemenia cieľovú teplotu tejto izby.",
           "own": "Iba zaškrtnuté predvoľby používajú teplotu nastavenú nižšie; ostatné sa riadia predvoľbou domu."
         }
+      },
+      "room_sensors": {
+        "title": "Snímače miestností",
+        "description": "Vyberte snímač teploty každej miestnosti a radiátora. Teplota miestnosti sa potom číta z neho a už nie z entity climate, a ovládanie ventilov ju posiela ventilu. Miestnosť nechajte prázdnu, ak má ďalej používať svoju entitu climate."
       }
     }
   },
@@ -373,6 +428,18 @@
     "room_fault": {
       "title": "{room} hlási problém s ventilom",
       "description": "Zariadenie v {room} v {name} hlási alarm ventilu. Skontrolujte jeho inštaláciu, kalibráciu a prepojenie s prípadným externým snímačom teploty."
+    },
+    "room_not_warming": {
+      "title": "{room} sa neohrieva",
+      "description": "{room} v {name} zostala počas dvoch hodín kúrenia viac ako 1 °C pod cieľovou teplotou bez toho, aby sa ohriala. Skontrolujte, či sa radiátor zohrieva, či nie je ventil zaseknutý alebo batérie vybité, či nie je v radiátore vzduch a či kotol zapaľuje."
+    },
+    "room_unwanted_heat": {
+      "title": "{room} sa ďalej ohrieva nad cieľovú teplotu",
+      "description": "{room} v {name} je viac ako 1 °C nad cieľovou teplotou a ďalej sa ohrieva, kým kotol kúri pre iné miestnosti. Ventil radiátora môže byť zaseknutý v otvorenej polohe alebo sa úplne nezatvára. Iný zdroj tepla v miestnosti má rovnaký účinok."
+    },
+    "valve_not_calibrated": {
+      "title": "Ventil v {room} nie je skalibrovaný",
+      "description": "Radiátorový ventil v {room} v {name} hlási, že nie je skalibrovaný, takže sa nemusí úplne otvoriť alebo zatvoriť. Spustite kalibráciu na ventile alebo zo stránky zariadenia. Hlásenie zmizne samo, keď ventil ohlási, že je skalibrovaný."
     },
     "control_loop_stalled": {
       "title": "Riadenie kúrenia prestalo reagovať",
@@ -431,6 +498,14 @@
         "sleep": "Spánok",
         "away": "Mimo domu",
         "activity": "Aktivita"
+      }
+    },
+    "valve_control": {
+      "options": {
+        "off": "Vypnuté",
+        "temperature": "Posielať teplotu miestnosti",
+        "steering": "Posielať teplotu miestnosti a zatvárať skôr",
+        "opening": "Nastavovať otvorenie ventilu, kde je to možné"
       }
     }
   }

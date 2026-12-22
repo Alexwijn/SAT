@@ -7,7 +7,9 @@
     "error": {
       "invalid_device": "This is an invalid device.",
       "connection": "Unable to connect to the gateway.",
-      "rooms_required": "Without an inside sensor at least one room is required, since the rooms are then the only source of heating demand."
+      "rooms_required": "Without an inside sensor at least one room is required, since the rooms are then the only source of heating demand.",
+      "heater_or_setpoint_required": "Select a heater entity, a setpoint entity, or both.",
+      "required_with_setpoint": "Required when a setpoint entity is selected."
     },
     "step": {
       "areas": {
@@ -33,9 +35,11 @@
       },
       "heating_system": {
         "data": {
+          "heat_source": "Heat Source",
           "heating_system": "System"
         },
         "data_description": {
+          "heat_source": "Choose what produces the heat. A heat pump gets longer minimum run times and fewer cycles per hour.",
           "heating_system": "Choose the system that matches your heat emitters."
         },
         "description": "Selecting the correct heating system type is important for SAT to accurately control the temperature and optimize performance. Choose the option that matches your setup to ensure proper temperature regulation throughout your home.",
@@ -164,6 +168,46 @@
         "description": "Choose the control entity and set the temperature. For hot water boilers, use the boiler temperature; for electric heating, use 100.",
         "title": "PID Thermostat with Pulse Width Modulation (ON/OFF)"
       },
+      "entities": {
+        "data": {
+          "name": "Name",
+          "heater_entity_id": "Heater Entity",
+          "setpoint_entity_id": "Setpoint Entity",
+          "flame_entity_id": "Flame Entity",
+          "flow_temperature_entity_id": "Flow Temperature Entity",
+          "return_temperature_entity_id": "Return Temperature Entity",
+          "relative_modulation_entity_id": "Relative Modulation Entity",
+          "maximum_relative_modulation_entity_id": "Maximum Relative Modulation Entity",
+          "maximum_setpoint_entity_id": "Maximum Setpoint Entity",
+          "pressure_entity_id": "Pressure Entity",
+          "hot_water_active_entity_id": "Hot Water Active Entity",
+          "hot_water_enabled_entity_id": "Hot Water Enabled Entity",
+          "hot_water_setpoint_entity_id": "Hot Water Setpoint Entity",
+          "fault_entity_id": "Fault Entity",
+          "fault_code_entity_id": "Fault Code Entity",
+          "minimum_setpoint": "Temperature Setting"
+        },
+        "data_description": {
+          "name": "Friendly name shown in Home Assistant.",
+          "heater_entity_id": "Switch, valve, or input_boolean that turns central heating on and off. Without it, heating is turned off by lowering the setpoint to its minimum.",
+          "setpoint_entity_id": "Number that sets the flow temperature the boiler heats to.",
+          "flame_entity_id": "Binary sensor that is on while the burner or compressor runs. Required with a setpoint entity.",
+          "flow_temperature_entity_id": "Sensor with the temperature of the water leaving the boiler. Required with a setpoint entity.",
+          "return_temperature_entity_id": "Sensor with the temperature of the water returning to the boiler.",
+          "relative_modulation_entity_id": "Sensor with the current modulation level in percent.",
+          "maximum_relative_modulation_entity_id": "Number that limits the modulation level in percent.",
+          "maximum_setpoint_entity_id": "Number that limits the flow temperature on the boiler itself.",
+          "pressure_entity_id": "Sensor with the water pressure of the heating system.",
+          "hot_water_active_entity_id": "Binary sensor that is on while the boiler heats domestic hot water.",
+          "hot_water_enabled_entity_id": "Switch or input_boolean that allows the boiler to heat domestic hot water.",
+          "hot_water_setpoint_entity_id": "Number that sets the domestic hot water temperature.",
+          "fault_entity_id": "Binary sensor that is on while the boiler reports a fault.",
+          "fault_code_entity_id": "Sensor with the fault code the boiler reports.",
+          "minimum_setpoint": "Only used without a setpoint entity: the boiler temperature for hot water systems; use 100 for electric heating."
+        },
+        "description": "Map the entities of an existing integration (for example ebusd, Modbus or a manufacturer integration) to what SAT reads and controls. With only a heater entity SAT switches the heating on and off; with a setpoint entity SAT controls the flow temperature. Everything else is optional and enables the matching feature.",
+        "title": "Boiler through Home Assistant entities"
+      },
       "user": {
         "description": "SAT is a smart thermostat capable of auto-tuning itself to optimize temperature control. Select the mode that matches your heating system.",
         "menu_options": {
@@ -171,7 +215,8 @@
           "serial": "Serial Gateway (e.g., OpenTherm)",
           "esphome": "ESPHome (System services and sensors)",
           "simulator": "Simulated Gateway (Developer use only)",
-          "switch": "PID Thermostat (Pulse Width Modulation On/Off mode)"
+          "switch": "PID Thermostat (Pulse Width Modulation On/Off mode)",
+          "entities": "Home Assistant Entities (any boiler integration)"
         },
         "title": "Smart Autotune Thermostat (SAT)"
       },
@@ -201,6 +246,8 @@
           "maximum_boiler_pressure": "Maximum boiler pressure",
           "maximum_pressure_drop_rate": "Maximum pressure drop rate",
           "pressure_max_value_age": "Pressure max value age",
+          "residual_heat_compensation": "Residual heat compensation",
+          "valve_control": "Valve control",
           "simulation": "Simulation",
           "solar_gain_compensation": "Solar gain compensation",
           "solar_gain_freeze_integral": "Freeze integral during solar gain",
@@ -223,6 +270,7 @@
           "maximum_boiler_pressure": "Upper pressure threshold for health detection (bar).",
           "maximum_pressure_drop_rate": "Maximum allowed pressure drop rate before flagging health (bar/h).",
           "pressure_max_value_age": "Maximum age of a pressure reading before marking health as unhealthy.",
+          "residual_heat_compensation": "While a room warms up to a higher target, ease off early by as much as the room has been seen to keep warming afterwards, so it settles on its target instead of above it.",
           "solar_gain_compensation": "Reduce requested heat when indoor temperature rises quickly from likely sunlight.",
           "solar_gain_freeze_integral": "Avoid integral wind-up while solar gain compensation is active.",
           "solar_gain_min_elevation": "Minimum sun elevation (degrees) required before solar gain detection can trigger.",
@@ -244,6 +292,7 @@
           "maximum_setpoint": "Maximum Setpoint",
           "proportional": "Proportional (kP)",
           "window_sensors": "Contact Sensors",
+          "window_drop_detection": "Detect open windows from temperature drops",
           "heating_mode": "Heating Mode"
         },
         "data_description": {
@@ -252,7 +301,8 @@
           "integral": "The integral term (kI) in the PID controller, responsible for reducing steady-state error.",
           "maximum_setpoint": "The optimal temperature for efficient boiler operation.",
           "proportional": "The proportional term (kP) in the PID controller, responsible for the immediate response to errors.",
-          "window_sensors": "Contact Sensors that trigger the system to react when a window or door is open for a period of time."
+          "window_sensors": "Contact Sensors that trigger the system to react when a window or door is open for a period of time.",
+          "window_drop_detection": "Treat a room as having an open window when its temperature falls 0.5 °C within 10 minutes while it is below its target. The room stops asking for heat until it warms 0.2 °C again, or for at most 30 minutes. Works best with a room sensor away from the radiator."
         },
         "description": "Core heating control settings (limits, heating curve, sensors).",
         "title": "General"
@@ -263,7 +313,8 @@
           "general": "General",
           "presets": "Presets",
           "system_configuration": "System Configuration",
-          "room_presets": "Room Presets"
+          "room_presets": "Room Presets",
+          "room_sensors": "Room Sensors"
         }
       },
       "presets": {
@@ -326,6 +377,10 @@
           "fixed": "Presets never change the target temperature of this room.",
           "own": "Only the ticked presets use the temperature set below; the others follow the house preset."
         }
+      },
+      "room_sensors": {
+        "title": "Room Sensors",
+        "description": "Choose the temperature sensor of every room and radiator. The room temperature is then read from it and no longer from the climate entity, and Valve Control sends it to the valve. Leave a room empty to keep using its climate entity."
       }
     }
   },
@@ -373,6 +428,18 @@
     "room_fault": {
       "title": "{room} reports a valve problem",
       "description": "The device in {room} on {name} reports a valve alarm. Check its installation, calibration and any external temperature sensor link."
+    },
+    "room_not_warming": {
+      "title": "{room} does not warm up",
+      "description": "{room} on {name} has stayed more than 1 °C below its target through two hours of heating without warming up. Check whether the radiator gets hot, whether its valve is stuck or its batteries are empty, whether there is air in the radiator, and whether the boiler fires."
+    },
+    "room_unwanted_heat": {
+      "title": "{room} keeps warming above its target",
+      "description": "{room} on {name} is more than 1 °C above its target and still warming while the boiler heats for other rooms. Its radiator valve may be stuck open or not closing fully. Another heat source in the room has the same effect."
+    },
+    "valve_not_calibrated": {
+      "title": "{room} has a valve that is not calibrated",
+      "description": "The radiator valve of {room} on {name} reports that it is not calibrated, so it may not open or close fully. Start its calibration on the valve or from its device page. This clears itself once the valve reports it is calibrated."
     },
     "control_loop_stalled": {
       "title": "Heating control stopped responding",
@@ -431,6 +498,14 @@
         "sleep": "Sleep",
         "away": "Away",
         "activity": "Activity"
+      }
+    },
+    "valve_control": {
+      "options": {
+        "off": "Off",
+        "temperature": "Send room temperature",
+        "steering": "Send room temperature and close early",
+        "opening": "Set valve opening where possible"
       }
     }
   }

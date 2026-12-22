@@ -12,7 +12,7 @@ from typing import Deque, Optional
 
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass
 from homeassistant.components.sensor import SensorDeviceClass
-from homeassistant.const import STATE_ON
+from homeassistant.const import STATE_OFF, STATE_ON
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.storage import Store
@@ -38,9 +38,11 @@ HEAT_RISE_MINIMUM_SPAN_SECONDS = 600.0
 COOLING_MINIMUM_SPAN_SECONDS = 7200.0
 COOLING_MINIMUM_DROP_CELSIUS = 0.3
 COOLING_MINIMUM_DIFFERENCE_CELSIUS = 5.0
+COOLING_MINIMUM_DAYS = 3
 
 EVALUATION_WINDOW_DAYS = 14
 MINIMUM_DAILY_SAMPLES = 12
+MINIMUM_TARGET_SAMPLES = 12
 MINIMUM_QUALIFYING_DAYS = 5
 MINIMUM_COMPARABLE_ROOMS = 2
 MINIMUM_WARM_UP_EPISODES = 3
@@ -57,6 +59,7 @@ VALVE_SATURATED_PERCENT = 90.0
 VALVE_THROTTLED_PERCENT = 30.0
 
 UNIQUE_ID_WINDOW_OPEN = "window_open"
+UNIQUE_ID_CALIBRATED = "calibrated"
 UNIQUE_ID_VALVE_ALARM = "valve_alarm"
 UNIQUE_ID_DEVICE_TEMPERATURE = "device_temperature"
 
@@ -67,6 +70,7 @@ class RoomSignalReading:
 
     window_open: bool = False
     valve_alarm: bool = False
+    valve_uncalibrated: bool = False
     device_temperature: Optional[float] = None
 
 
@@ -85,12 +89,17 @@ class RoomSignals:
         return RoomSignalReading(
             window_open=any(RoomSignals._is_on(hass, item) for item in entries if RoomSignals._is_window(item)),
             valve_alarm=any(RoomSignals._is_on(hass, item) for item in entries if RoomSignals._is_valve_alarm(item)),
+            valve_uncalibrated=any(RoomSignals._is_off(hass, item) for item in entries if RoomSignals._is_calibration(item)),
             device_temperature=RoomSignals._device_temperature(hass, entries),
         )
 
     @staticmethod
     def _is_on(hass: HomeAssistant, entry: er.RegistryEntry) -> bool:
         return (state := hass.states.get(entry.entity_id)) is not None and state.state == STATE_ON
+
+    @staticmethod
+    def _is_off(hass: HomeAssistant, entry: er.RegistryEntry) -> bool:
+        return (state := hass.states.get(entry.entity_id)) is not None and state.state == STATE_OFF
 
     @staticmethod
     def _is_window(entry: er.RegistryEntry) -> bool:
@@ -102,6 +111,10 @@ class RoomSignals:
     @staticmethod
     def _is_valve_alarm(entry: er.RegistryEntry) -> bool:
         return entry.domain == "binary_sensor" and UNIQUE_ID_VALVE_ALARM in entry.unique_id
+
+    @staticmethod
+    def _is_calibration(entry: er.RegistryEntry) -> bool:
+        return entry.domain == "binary_sensor" and UNIQUE_ID_CALIBRATED in entry.unique_id
 
     @staticmethod
     def _device_temperature(hass: HomeAssistant, entries: list[er.RegistryEntry]) -> Optional[float]:
@@ -127,6 +140,8 @@ class BoilerObservation:
     heating: bool
     flame_active: bool
     flow_temperature: Optional[float]
+    enabled: bool = False
+    solar_gain: bool = False
     sun_below_horizon: bool = False
     outside_temperature: Optional[float] = None
 
@@ -153,6 +168,8 @@ class RoomBalanceDay:
     date: str
     room_id: str
     sample_count: int = 0
+    target_samples: int = 0
+    on_target_samples: int = 0
     calling_fraction: float = 0.0
     shape: Optional[float] = None
     shortfall: Optional[float] = None
@@ -172,7 +189,9 @@ class RoomBalanceDay:
 class RoomBalanceAccumulator:
     """Raw values collected for a room during the current day."""
 
+    target_samples: int = 0
     calling_samples: int = 0
+    on_target_samples: int = 0
     shapes: list[float] = field(default_factory=list)
     shortfalls: list[float] = field(default_factory=list)
     heat_rises: list[float] = field(default_factory=list)
@@ -183,7 +202,7 @@ class RoomBalanceAccumulator:
 
     @property
     def has_data(self) -> bool:
-        return bool(self.implied_coefficients or self.warm_up_responses or self.heat_rises or self.cooling_time_constants)
+        return bool(self.target_samples or self.implied_coefficients or self.warm_up_responses or self.heat_rises or self.cooling_time_constants)
 
     def to_day(self, day: str, room_id: str) -> RoomBalanceDay:
         sample_count = len(self.implied_coefficients)
@@ -192,6 +211,8 @@ class RoomBalanceAccumulator:
             date=day,
             room_id=room_id,
             sample_count=sample_count,
+            target_samples=self.target_samples,
+            on_target_samples=self.on_target_samples,
             warm_up_episodes=len(self.warm_up_responses),
             calling_fraction=self.calling_samples / sample_count if sample_count else 0.0,
             shape=median(self.shapes) if self.shapes else None,
@@ -202,6 +223,28 @@ class RoomBalanceAccumulator:
             implied_coefficient=median(self.implied_coefficients) if self.implied_coefficients else None,
             cooling_time_constant=median(self.cooling_time_constants) if self.cooling_time_constants else None,
         )
+
+
+@dataclass(frozen=True, slots=True)
+class TimeOnTarget:
+    """Samples of a room with a target, and how many of them found it warm enough."""
+
+    days: int = 0
+    samples: int = 0
+    on_target_samples: int = 0
+
+    @property
+    def hours(self) -> float:
+        """Return the time the samples cover."""
+        return self.samples * SAMPLE_INTERVAL_SECONDS / 3600
+
+    @property
+    def percentage(self) -> Optional[float]:
+        """Return the share of the samples that were on target."""
+        if self.samples < MINIMUM_TARGET_SAMPLES:
+            return None
+
+        return round(self.on_target_samples / self.samples * 100, 1)
 
 
 @dataclass(frozen=True, slots=True)
@@ -314,6 +357,7 @@ class RoomBalance:
 
     status: RoomBalanceStatus = RoomBalanceStatus.INSUFFICIENT_DATA
     days: int = 0
+    cooling_days: int = 0
     warm_up_episodes: int = 0
     shape: Optional[float] = None
     shortfall: Optional[float] = None
@@ -326,6 +370,13 @@ class RoomBalance:
     reference_coefficient: Optional[float] = None
     cooling_time_constant: Optional[float] = None
     reference_warm_up_response: Optional[float] = None
+
+    def heat_loss(self, difference: Optional[float]) -> Optional[float]:
+        """Return the °C per hour the room loses at a temperature difference with outside."""
+        if difference is None or self.cooling_time_constant is None or self.cooling_days < COOLING_MINIMUM_DAYS:
+            return None
+
+        return max(difference, 0.0) / self.cooling_time_constant
 
 
 class RoomBalanceEvaluator:
@@ -377,6 +428,7 @@ class RoomBalanceEvaluator:
         return RoomBalance(
             days=len(qualifying),
             warm_up_episodes=sum(day.warm_up_episodes for day in days),
+            cooling_days=sum(day.cooling_time_constant is not None for day in days),
             shape=middle([day.shape for day in qualifying]),
             shortfall=middle([day.shortfall for day in qualifying]),
             heat_rise=middle([day.heat_rise for day in days]),
@@ -449,6 +501,7 @@ class RoomBalanceMonitor:
         self._hass: Optional[HomeAssistant] = None
         self._saved_at: Optional[float] = None
         self._sampled_at: Optional[float] = None
+        self._target_sampled_at: Optional[float] = None
 
         self._current_date: Optional[str] = None
         self._days: Deque[RoomBalanceDay] = deque()
@@ -469,6 +522,7 @@ class RoomBalanceMonitor:
         if not (data := await self._store.async_load()):
             return
 
+        self._balances = None
         self._days = deque(day for day in (RoomBalanceDay(**item) for item in data.get("days", [])) if day.room_id in self._room_ids)
         self._current_date = data.get("current_date")
         self._current = {
@@ -498,6 +552,29 @@ class RoomBalanceMonitor:
 
         return replace(balance, status=RoomBalanceStatus.ROOM_FAULT) if room_id in self._faults else balance
 
+    def time_on_target(self, room_id: str) -> TimeOnTarget:
+        """Return how often a room was on target over the recent days, today included."""
+        today = self.time_on_target_today(room_id)
+
+        if self._current_date is None:
+            return today
+
+        first = date.fromisoformat(self._current_date).toordinal() - EVALUATION_WINDOW_DAYS
+        days = [day for day in self._days if day.room_id == room_id and day.target_samples and day.ordinal >= first]
+
+        return TimeOnTarget(
+            days=today.days + len(days),
+            samples=today.samples + sum(day.target_samples for day in days),
+            on_target_samples=today.on_target_samples + sum(day.on_target_samples for day in days),
+        )
+
+    def time_on_target_today(self, room_id: str) -> TimeOnTarget:
+        """Return how often a room was on target so far today."""
+        if (accumulator := self._current.get(room_id)) is None or not accumulator.target_samples:
+            return TimeOnTarget()
+
+        return TimeOnTarget(days=1, samples=accumulator.target_samples, on_target_samples=accumulator.on_target_samples)
+
     def observe(self, boiler: BoilerObservation, rooms: list[RoomObservation], now: float) -> None:
         """Process the current state of all rooms."""
         self._roll_over(now)
@@ -507,6 +584,8 @@ class RoomBalanceMonitor:
             self._track_warm_up(boiler, room, now)
             self._track_heat_rise(boiler, room, now)
             self._track_cooling(boiler, room, now)
+
+        self._record_target_samples(boiler, rooms, now)
 
         if not boiler.eligible or not boiler.heating:
             return
@@ -518,6 +597,25 @@ class RoomBalanceMonitor:
 
         for room in rooms:
             self._record_steady_sample(room)
+
+        self._schedule_save(now)
+
+    def _record_target_samples(self, boiler: BoilerObservation, rooms: list[RoomObservation], now: float) -> None:
+        if not boiler.enabled:
+            return
+
+        if self._target_sampled_at is not None and (now - self._target_sampled_at) < SAMPLE_INTERVAL_SECONDS:
+            return
+
+        self._target_sampled_at = now
+
+        for room in rooms:
+            if room.shortfall is None or self._is_excluded(room):
+                continue
+
+            accumulator = self._current.setdefault(room.room_id, RoomBalanceAccumulator())
+            accumulator.target_samples += 1
+            accumulator.on_target_samples += 1 if room.shortfall < FALLING_SHORT_CELSIUS else 0
 
         self._schedule_save(now)
 

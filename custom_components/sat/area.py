@@ -82,12 +82,16 @@ class Area:
 
         self._entity_id: str = entity_id
         self._hass: Optional[HomeAssistant] = None
+        self._sensor_id: Optional[str] = config.room_sensors.get(entity_id)
         self._sensor_max_value_age: float = config.sensors.sensor_max_value_age_seconds
         self._climate_valve_offset: float = config.limits.climate_valve_offset
 
         # Create controllers.
         self.heating_curve: HeatingCurve = HeatingCurve.from_config(config)
         self.pid: PID = PID.from_config(self.heating_curve, config)
+        self.window_open: bool = False
+        self.valve_closed: bool = False
+        self.residual_heat_offset: float = 0.0
         self._temperature_history: TemperatureHistory = TemperatureHistory()
         self._target_temperature: Optional[float] = None
         self._target_temperature_changed_at: Optional[float] = None
@@ -113,7 +117,7 @@ class Area:
             return None
 
         # Check if there is an overridden sensor temperature
-        if (sensor_temperature_id := climate_state.attributes.get(ATTR_SENSOR_TEMPERATURE_ID)) is not None:
+        if (sensor_temperature_id := self._room_sensor_id(climate_state)) is not None:
             sensor_state = self._hass.states.get(sensor_temperature_id)
             if sensor_state and sensor_state.state not in [STATE_UNKNOWN, STATE_UNAVAILABLE, HVACMode.OFF]:
                 if not is_state_stale(sensor_state, self._sensor_max_value_age):
@@ -126,6 +130,10 @@ class Area:
             return None
 
         return climate_state
+
+    def _room_sensor_id(self, climate_state: State) -> Optional[str]:
+        """Return the sensor chosen for the room, or else the one its climate entity names."""
+        return self._sensor_id or climate_state.attributes.get(ATTR_SENSOR_TEMPERATURE_ID)
 
     @property
     def current_temperature(self) -> Optional[float]:
@@ -150,7 +158,7 @@ class Area:
         if state.state in [STATE_UNKNOWN, STATE_UNAVAILABLE]:
             return None
 
-        if (sensor_temperature_id := state.attributes.get(ATTR_SENSOR_TEMPERATURE_ID)) is not None:
+        if (sensor_temperature_id := self._room_sensor_id(state)) is not None:
             sensor_state = self._hass.states.get(sensor_temperature_id)
             if sensor_state and sensor_state.state not in [STATE_UNKNOWN, STATE_UNAVAILABLE]:
                 return float_value(sensor_state.state)
@@ -280,7 +288,7 @@ class Area:
     @property
     def requires_heat(self) -> bool:
         """Determine if this area should influence heating arbitration."""
-        if self.climate_state is None or self.is_blocked:
+        if self.climate_state is None or self.is_blocked or self.window_open or self.valve_closed:
             return False
 
         valve_position = self.valve_position
@@ -321,7 +329,7 @@ class Area:
             self._target_temperature = temperature_state.setpoint
             self._target_temperature_changed_at = now
 
-        self.pid.update(temperature_state)
+        self.pid.update(temperature_state.lowered_by(self.residual_heat_offset))
         self._temperature_history.record(temperature_state.error, now)
 
 

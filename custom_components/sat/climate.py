@@ -27,6 +27,7 @@ from homeassistant.helpers import config_validation as cv, entity_platform
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
+from homeassistant.util import dt as dt_util
 
 from .const import *
 from .contact_sensors import ContactSensors
@@ -34,9 +35,11 @@ from .coordinator import SatDataUpdateCoordinator
 from .demand_control import SatDemandControl
 from .entity import SatEntity
 from .entry_data import SatConfig, get_entry_data
+from .festive_season import FestiveSeason
 from .heating_control import SatHeatingControl
 from .helpers import float_value
-from .presets import RoomPresets, preset_temperatures
+from .presets import PRESET_TEMPERATURE_KEYS, RoomPresets, preset_temperatures
+from .room_balance import MAIN_ROOM_ID
 from .summer_simmer import SummerSimmer
 from .types import PWMStatus
 
@@ -74,9 +77,10 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry, asyn
     platform.async_register_entity_service(
         SERVICE_ESTIMATE_PREHEAT,
         {
-            vol.Required("target_temperature"): vol.Coerce(float),
             vol.Optional("ready_time"): cv.datetime,
             vol.Optional("room"): vol.Any(None, "", cv.entity_id),
+            vol.Optional("target_temperature"): vol.Coerce(float),
+            vol.Optional("preset"): vol.Any(None, "", vol.In(PRESET_TEMPERATURE_KEYS)),
         },
         "async_estimate_preheat",
         supports_response=SupportsResponse.ONLY,
@@ -179,12 +183,18 @@ class SatClimate(SatEntity, ClimateEntity, RestoreEntity):
         if device_id != self._coordinator.id:
             return
 
+        self._contact_sensors.detect(self._demand_control.window_drop.is_open(MAIN_ROOM_ID))
         self.async_write_ha_state()
 
     @property
     def name(self) -> str:
         """Return the friendly name of the sensor."""
         return self._attr_name
+
+    @property
+    def icon(self) -> Optional[str]:
+        """Return the festive icon during the season."""
+        return FestiveSeason.icon(dt_util.now().date())
 
     @property
     def unique_id(self) -> str:
@@ -300,8 +310,13 @@ class SatClimate(SatEntity, ClimateEntity, RestoreEntity):
         else:
             self._heating_control.disable_pwm()
 
-    async def async_estimate_preheat(self, target_temperature: float, ready_time: Optional[datetime] = None, room: Optional[str] = None) -> dict[str, Any]:
+    async def async_estimate_preheat(self, target_temperature: Optional[float] = None, ready_time: Optional[datetime] = None, room: Optional[str] = None, preset: Optional[str] = None) -> dict[str, Any]:
         """Service to estimate how long before the ready time heating has to start."""
+        if preset:
+            target_temperature = self._room_presets.target(room, preset) if room else self._presets[preset]
+        elif target_temperature is None:
+            raise ServiceValidationError("A target temperature or a preset is required")
+
         return await self._demand_control.async_estimate_preheat(target_temperature, ready_time, room)
 
     async def async_set_temperature(self, **kwargs: Any) -> None:
@@ -424,7 +439,7 @@ class SatClimate(SatEntity, ClimateEntity, RestoreEntity):
 
         self._event_listeners_registered = True
 
-        if len(self._config.window_sensors) > 0 or self._pre_activity_preset is not None:
+        if len(self._config.window_sensors) > 0 or self._config.window_drop_detection or self._pre_activity_preset is not None:
             self.async_on_remove(self._contact_sensors.track(self.hass, self._async_contacts_changed))
 
     async def _async_contacts_changed(self, is_open: bool) -> None:

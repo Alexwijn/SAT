@@ -33,6 +33,7 @@ from .efficiency import EfficiencyMonitor
 from .entry_data import SatConfig
 from .fail_safe import FailSafeMonitor, FailSafeState
 from .heating_control import HeatingDemand, SatHeatingControl
+from .heating_failure import HeatingFailureMonitor
 from .heating_curve import (
     HeatingCurve, HeatingCurveAdvisor, HeatingCurveAdviceSample,
     RECOMMENDATION_MAXIMUM_ERROR_CELSIUS, RECOMMENDATION_MAXIMUM_SUN_ELEVATION, RECOMMENDATION_REQUEST_TOLERANCE_CELSIUS, RECOMMENDATION_STEADY_RANGE_CELSIUS, RECOMMENDATION_STEADY_WINDOW_SECONDS,
@@ -41,18 +42,21 @@ from .helpers import clamp, ensure_list, event_timestamp, is_state_stale, state_
 from .inside_temperature import InsideTemperature
 from .outside_temperature import OutsideTemperature
 from .pid import PID, PID_UPDATE_INTERVAL
-from .preheat import PreheatForecast, PreheatMonitor
-from .room_balance import BoilerObservation, MAIN_ROOM_ID, RoomBalanceMonitor, RoomObservation, RoomSignals
+from .preheat import PreheatEstimate, PreheatForecast, PreheatMonitor
+from .residual_heat import ResidualHeatMonitor
+from .room_balance import BoilerObservation, MAIN_ROOM_ID, RoomBalanceMonitor, RoomObservation, RoomSignalReading, RoomSignals
 from .seasonal_curve import SeasonalCurveMonitor
 from .solar_gain import SolarGainController, SolarGainSample, SolarGainSignals, SolarGainSnapshot
 from .summer_simmer import SummerSimmer
 from .temperature.history import TemperatureHistory, TemperatureStatistics
 from .temperature.state import TemperatureState
-from .types import ControlSignal, FailSafePhase, HeatingBlock, HeatingMode, InsideSource
+from .types import ControlSignal, FailSafePhase, HeatingBlock, HeatingFailure, HeatingMode, InsideSource, ValveControlMode
 from .warm_up import WARM_UP_MINIMUM_ERROR_CELSIUS, WarmUpEstimator
 from .watchdog import ControlWatchdog
 from .wind import WIND_HISTORY_STARTUP_DELAY_SECONDS, WindHistory, WindMonitor, WindReading
 from .wind_sensitivity import WIND_SENSITIVITY_UPDATE_INTERVAL, WindSensitivityMonitor
+from .valves import RoomValveRequest, ValveControl, ValveOpeningShare
+from .window_drop import WindowDropMonitor
 
 ATTR_WARM_UP_RATE_PER_HOUR = "warm_up_rate_per_hour"
 
@@ -107,6 +111,11 @@ class SatDemandControl:
         self._seasonal_curve = SeasonalCurveMonitor(self._config.entry_id)
         self._room_balance = RoomBalanceMonitor(self._config.entry_id, self.areas.ids())
         self._preheat = PreheatMonitor(self._config.entry_id)
+        self._residual_heat = ResidualHeatMonitor(self._config.entry_id, self._config.residual_heat_compensation)
+        self._window_drop = WindowDropMonitor(self._config.window_drop_detection)
+        self._heating_failure = HeatingFailureMonitor()
+        self._uncalibrated_valves: set[str] = set()
+        self._valves = ValveControl(self._hass, self._config)
         self._efficiency = EfficiencyMonitor(self._config.entry_id, ensure_list(self._config.sensors.outside_sensor_entity_id))
         self._warm_up = WarmUpEstimator()
         self._temperature_history = TemperatureHistory()
@@ -223,6 +232,26 @@ class SatDemandControl:
     def preheat(self) -> PreheatMonitor:
         """Return the preheat monitor."""
         return self._preheat
+
+    @property
+    def residual_heat(self) -> ResidualHeatMonitor:
+        """Return the residual heat monitor."""
+        return self._residual_heat
+
+    @property
+    def window_drop(self) -> WindowDropMonitor:
+        """Return the monitor of windows recognised from temperature drops."""
+        return self._window_drop
+
+    @property
+    def valves(self) -> ValveControl:
+        """Return the control of the recognised radiator valves."""
+        return self._valves
+
+    @property
+    def heating_failure(self) -> HeatingFailureMonitor:
+        """Return the heating failure monitor."""
+        return self._heating_failure
 
     @property
     def room_balance(self) -> RoomBalanceMonitor:
@@ -372,7 +401,7 @@ class SatDemandControl:
             if state.state == HVACMode.OFF:
                 continue
 
-            if Area.reports_block(state):
+            if Area.reports_block(state) or self._valves.closes(entity_id):
                 continue
 
             # If the thermostat reports that it is heating, we can assume the valves are open
@@ -433,10 +462,12 @@ class SatDemandControl:
         await self.pid.async_added_to_hass(self._hass, entity_id, self._coordinator.id)
         await self._curve_advisor.async_added_to_hass(self._hass, self._config.entry_id)
         await self._wind_sensitivity.async_added_to_hass(self._hass, self._config.entry_id)
+        self._curve_advisor.adopt_days(self._wind_sensitivity.days)
         self._cancel_wind_backfill = async_call_later(self._hass, WIND_HISTORY_STARTUP_DELAY_SECONDS, self._async_backfill_curve_advisor_wind)
         await self._seasonal_curve.async_added_to_hass(self._hass)
         await self._room_balance.async_added_to_hass(self._hass)
         await self._preheat.async_added_to_hass(self._hass)
+        await self._residual_heat.async_added_to_hass(self._hass)
         await self._efficiency.async_added_to_hass(self._hass)
         await self.areas.async_added_to_hass(self._hass, self._coordinator.id)
 
@@ -503,6 +534,15 @@ class SatDemandControl:
         await self._efficiency.async_will_remove_from_hass()
         await self._room_balance.async_save_data()
         await self._preheat.async_save_data()
+        await self._residual_heat.async_save_data()
+        await self._valves.async_release()
+
+        for room_id in [MAIN_ROOM_ID, *self.areas.ids()]:
+            for failure in HeatingFailure:
+                ir.async_delete_issue(self._hass, DOMAIN, self._heating_failure_issue_id(failure, room_id))
+
+        for climate_id in [*self._config.radiators, *self.areas.ids()]:
+            ir.async_delete_issue(self._hass, DOMAIN, self._uncalibrated_valve_issue_id(climate_id))
 
         for area in self.areas.items():
             await area.async_will_remove_from_hass()
@@ -543,7 +583,7 @@ class SatDemandControl:
 
         return True
 
-    async def async_estimate_preheat(self, target_temperature: float, ready_time: Optional[datetime] = None, room: Optional[str] = None) -> dict[str, Any]:
+    async def async_estimate_preheat(self, target_temperature: Optional[float], ready_time: Optional[datetime] = None, room: Optional[str] = None) -> dict[str, Any]:
         """Estimate how long before the ready time heating has to start."""
         room_id, current_temperature = MAIN_ROOM_ID, self.current_temperature
 
@@ -564,45 +604,53 @@ class SatDemandControl:
         rate = self._preheat.rate(room_id, outside_temperature)
 
         lead_minutes = None
-        if rate is not None and current_temperature is not None:
+        if rate is not None and current_temperature is not None and target_temperature is not None:
             lead_minutes = rate.lead_minutes(target_temperature - current_temperature)
 
-        start_time = None
-        if lead_minutes is not None and ready_time is not None:
-            start_time = (ready_time - timedelta(minutes=lead_minutes)).isoformat()
+        estimate = PreheatEstimate(
+            ready_time=ready_time,
+            lead_minutes=lead_minutes,
+            target_temperature=target_temperature,
+            outside_temperature=outside_temperature,
+            forecast_used=forecast_temperature is not None,
+            episodes=len(self._preheat.episodes(room_id)),
+            rate_per_hour=rate.rate_per_hour if rate is not None else None,
+        )
 
-        return {
-            "start_time": start_time,
-            "lead_minutes": lead_minutes,
-            "outside_temperature": outside_temperature,
-            "forecast_used": forecast_temperature is not None,
-            "episodes": len(self._preheat.episodes(room_id)),
-            "rate_per_hour": rate.rate_per_hour if rate is not None else None,
-        }
+        self._preheat.remember(room_id, estimate, dt_util.now())
+
+        return estimate.response()
 
     @callback
     def control_pid(self, _time: Optional[datetime] = None) -> None:
         """Control the PID controller of the primary room and feed the monitors."""
+        now = event_timestamp(_time)
         self._curve_advice_sample = None
         temperature_state = self.temperature_state
 
+        for area in self.areas.items():
+            area.window_open = False
+            area.valve_closed = False
+            area.residual_heat_offset = 0.0
+
         if not self._config.rooms_only and temperature_state is None:
             _LOGGER.debug("Skipping control loop for %s because temperature is not available.", self._id)
+            self._valves.update({}, now)
             return
 
-        now = event_timestamp(_time)
         self._wind.observe(self._hass, now)
 
         if temperature_state is not None and self._inside_source != InsideSource.SENSOR:
             self._solar_gain_snapshot = SolarGainSnapshot(active=False, rise_per_hour=None, sun_elevation=None)
             self._warm_up.update(active=False, temperature=temperature_state.current, timestamp=now)
             self.pid.update(temperature_state)
+            self._valves.update({}, now)
             return
 
         if temperature_state is not None:
             self._solar_gain_snapshot = self._solar_gain.update(
                 SolarGainSignals(
-                    sample=SolarGainSample(temperature=temperature_state.current, timestamp=now),
+                    sample=SolarGainSample(temperature=temperature_state.current, timestamp=now, shortfall=temperature_state.error),
                     valves_open=self.valves_open,
                     sun_elevation=self._sun_elevation(),
                     flame_active=self._coordinator.flame_active,
@@ -616,7 +664,7 @@ class SatDemandControl:
 
         if temperature_state is not None:
             self.pid.update(
-                temperature_state,
+                temperature_state.lowered_by(self._residual_heat.offset(MAIN_ROOM_ID)),
                 freeze_integral=self._solar_gain_snapshot.active and self._config.solar_gain.freeze_integral,
             )
 
@@ -683,6 +731,8 @@ class SatDemandControl:
                     and not self._solar_gain_snapshot.active
                     and not self._coordinator.hot_water_active
             ),
+            enabled=self.hvac_mode == HVACMode.HEAT,
+            solar_gain=self._solar_gain_snapshot.active,
             heating=self.hvac_action == HVACAction.HEATING,
             flame_active=self._coordinator.flame_active,
             flow_temperature=self._coordinator.boiler_temperature,
@@ -690,12 +740,19 @@ class SatDemandControl:
             sun_below_horizon=(sun_elevation := self._sun_elevation()) is not None and sun_elevation < 0,
         )
 
+        windows_changed = self._window_drop.observe(MAIN_ROOM_ID, temperature_state, now)
+
+        for area in self.areas.items():
+            windows_changed = self._window_drop.observe(area.id, area.temperature_state, now) or windows_changed
+            area.window_open = self._window_drop.is_open(area.id)
+
         rooms = [self._room_observation(area, now) for area in self.areas.items()]
 
         if temperature_state is not None:
             rooms.insert(0, RoomObservation(
                 room_id=MAIN_ROOM_ID,
                 shape=self.heating_curve.shape,
+                signals=self._room_signals(MAIN_ROOM_ID),
                 shortfall=temperature_state.error,
                 temperature=temperature_state.current,
                 calling=self.hvac_action == HVACAction.HEATING,
@@ -705,6 +762,109 @@ class SatDemandControl:
 
         self._preheat.observe(boiler, rooms, now)
         self._room_balance.observe(boiler, rooms, now)
+        self._residual_heat.observe(boiler, rooms, now)
+        self._report_heating_failures(self._heating_failure.observe(boiler, rooms, now))
+        self._report_uncalibrated_valves()
+
+        for area in self.areas.items():
+            area.residual_heat_offset = self._residual_heat.offset(area.id)
+
+        self._valves.update(self._valve_requests(temperature_state), now)
+
+        for area in self.areas.items():
+            area.valve_closed = self._valves.is_closed(area.id)
+
+        if windows_changed:
+            self.async_update_listeners()
+
+    def _valve_requests(self, temperature_state: Optional[TemperatureState]) -> dict[str, RoomValveRequest]:
+        """Return what every room asks of its valves while heating is on."""
+        if self.hvac_mode != HVACMode.HEAT or self._valves.mode == ValveControlMode.OFF:
+            return {}
+
+        states = {area.id: area.temperature_state for area in self.areas.items()}
+        outputs = {area.id: area.pid.output for area in self.areas.items() if area.pid.available and states[area.id] is not None}
+
+        if temperature_state is not None and self.pid.available:
+            states[MAIN_ROOM_ID], outputs[MAIN_ROOM_ID] = temperature_state, self.pid.output
+
+        highest = max(outputs.values(), default=MINIMUM_SETPOINT)
+        windows = {area.id for area in self.areas.items() if area.window_open}
+
+        return {
+            room_id: RoomValveRequest(
+                closed=room_id in windows or self._lets_go(room_id, state),
+                opening=ValveOpeningShare.of(outputs[room_id], state.current, highest) if room_id in outputs else None,
+            )
+            for room_id, state in states.items()
+            if state is not None
+        }
+
+    def _lets_go(self, room_id: str, temperature_state: TemperatureState) -> bool:
+        """Return whether a recovering room is close enough to its target for its residual heat to carry it there."""
+        return 0 < temperature_state.error <= self._residual_heat.offset(room_id)
+
+    def _room_signals(self, room_id: str) -> RoomSignalReading:
+        """Return what the device of a room reports, with a window recognised from its temperature counted as open."""
+        signals = RoomSignalReading() if room_id == MAIN_ROOM_ID else RoomSignals.read(self._hass, room_id)
+
+        return replace(signals, window_open=True) if self._window_drop.is_open(room_id) else signals
+
+    def _report_heating_failures(self, room_ids: list[str]) -> None:
+        """Raise the repair issue of the failure each of the rooms shows, and withdraw the others."""
+        for room_id in room_ids:
+            for failure in HeatingFailure:
+                if self._heating_failure.failure(room_id) is not failure:
+                    ir.async_delete_issue(self._hass, DOMAIN, self._heating_failure_issue_id(failure, room_id))
+                    continue
+
+                _LOGGER.warning("Heating failure in %s: %s.", room_id, failure.value)
+
+                ir.async_create_issue(
+                    self._hass,
+                    DOMAIN,
+                    self._heating_failure_issue_id(failure, room_id),
+                    is_fixable=False,
+                    severity=ir.IssueSeverity.WARNING,
+                    translation_key=failure.value,
+                    translation_placeholders={"name": self._config.name, "room": self._room_name(room_id)},
+                )
+
+    def _heating_failure_issue_id(self, failure: HeatingFailure, room_id: str) -> str:
+        return f"{failure.value}_{self._config.entry_id}_{room_id}"
+
+    def _report_uncalibrated_valves(self) -> None:
+        """Raise the repair issue of every valve that reports it is not calibrated, and withdraw it once it is."""
+        for climate_id in [*self._config.radiators, *self.areas.ids()]:
+            if (uncalibrated := RoomSignals.read(self._hass, climate_id).valve_uncalibrated) is (climate_id in self._uncalibrated_valves):
+                continue
+
+            if not uncalibrated:
+                self._uncalibrated_valves.discard(climate_id)
+                ir.async_delete_issue(self._hass, DOMAIN, self._uncalibrated_valve_issue_id(climate_id))
+                continue
+
+            _LOGGER.warning("Valve of %s is not calibrated.", climate_id)
+            self._uncalibrated_valves.add(climate_id)
+
+            ir.async_create_issue(
+                self._hass,
+                DOMAIN,
+                self._uncalibrated_valve_issue_id(climate_id),
+                is_fixable=False,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key="valve_not_calibrated",
+                translation_placeholders={"name": self._config.name, "room": self._room_name(climate_id)},
+            )
+
+    def _uncalibrated_valve_issue_id(self, climate_id: str) -> str:
+        return f"valve_not_calibrated_{self._config.entry_id}_{climate_id}"
+
+    def _room_name(self, room_id: str) -> str:
+        if room_id == MAIN_ROOM_ID or (room_state := self._hass.states.get(room_id)) is None:
+            return self._config.name if room_id == MAIN_ROOM_ID else room_id
+
+        return room_state.name
 
     def _room_observation(self, area: Area, now: float) -> RoomObservation:
         temperature_state = area.temperature_state
@@ -715,7 +875,7 @@ class SatDemandControl:
             calling=area.is_calling,
             shape=area.heating_curve.shape,
             valve_position=area.valve_position,
-            signals=RoomSignals.read(self._hass, area.id),
+            signals=self._room_signals(area.id),
             shortfall=temperature_state.error if temperature_state is not None else None,
             temperature=temperature_state.current if temperature_state is not None else None,
             implied_coefficient=self._implied_room_coefficient(area.heating_curve, area.pid, now),
@@ -764,6 +924,7 @@ class SatDemandControl:
             timestamp=now,
             wind=self.current_wind,
             correction=room.pid.output - curve_value,
+            outside_temperature=self.current_outside_temperature,
         )
 
     def _driving_room(self, now: float, temperature_state: Optional[TemperatureState]) -> Optional[DrivingRoom]:
@@ -786,7 +947,7 @@ class SatDemandControl:
             if not area.pid.available or not area.requires_heat or abs(requested_setpoint - area.pid.output) > RECOMMENDATION_REQUEST_TOLERANCE_CELSIUS:
                 continue
 
-            if (signals := RoomSignals.read(self._hass, area.id)).window_open or signals.valve_alarm:
+            if (signals := self._room_signals(area.id)).window_open or signals.valve_alarm:
                 return None
 
             return area.driving_room
