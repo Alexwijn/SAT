@@ -27,6 +27,7 @@ from homeassistant.helpers import config_validation as cv, entity_platform
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
+from homeassistant.util import dt as dt_util
 
 from .const import *
 from .contact_sensors import ContactSensors
@@ -34,6 +35,7 @@ from .coordinator import SatDataUpdateCoordinator
 from .demand_control import SatDemandControl
 from .entity import SatEntity
 from .entry_data import SatConfig, get_entry_data
+from .festive_season import FestiveSeason
 from .heating_control import SatHeatingControl
 from .helpers import float_value
 from .presets import PRESET_TEMPERATURE_KEYS, RoomPresets, preset_temperatures
@@ -188,6 +190,11 @@ class SatClimate(SatEntity, ClimateEntity, RestoreEntity):
     def name(self) -> str:
         """Return the friendly name of the sensor."""
         return self._attr_name
+
+    @property
+    def icon(self) -> Optional[str]:
+        """Return the festive icon during the season."""
+        return FestiveSeason.icon(dt_util.now().date())
 
     @property
     def unique_id(self) -> str:
