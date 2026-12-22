@@ -48,6 +48,7 @@ OpenTherm ( MQTT / Serial / ESPHome / EMS-ESP / OTThing ):
 - Solar gain compensation to adjust heating based on passive solar heating
 - Boiler pressure monitoring
 - Adaptive preheat, presence, and holiday automation blueprints
+- A dashboard card with the boiler, the rooms, the PID terms and the heating curve recommendation in one view (see [Dashboard card](#dashboard-card))
 - Long-term insights: boiler trends, room balance, time on target, heat loss and residual heat per room, a seasonal heating curve fit and heating efficiency (see [Insights](#insights))
 - Config entry diagnostics for easy issue reporting
 
@@ -538,6 +539,14 @@ SAT ships three automation blueprints in [`blueprints/automation/sat/`](blueprin
 - *Holiday Mode*: follows a calendar; for the duration of an event it switches to the away preset and turns domestic hot water off, restoring both afterwards.
 
 Import them via Settings → Automations & scenes → Blueprints → Import blueprint, using the raw GitHub URL of the blueprint file.
+
+---
+
+# Dashboard card
+
+[SAT Card](https://github.com/Alexwijn/SAT-Card) is a Lovelace card that shows the thermostat, the boiler, the rooms, the PID terms and the heating curve recommendation in one view.
+
+<img src="https://raw.githubusercontent.com/Alexwijn/SAT-Card/develop/docs/demo-dark.png" alt="SAT Card at two widths, with sample data" width="720">
 
 ---
 
