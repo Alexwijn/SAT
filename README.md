@@ -30,7 +30,7 @@ A boiler or heat pump that none of these devices reach can still be controlled t
 OpenTherm ( MQTT / Serial / ESPHome / EMS-ESP / OTThing ):
 - Multi-room temperature control with support for temperature synchronization for main climates
 - Adjustable heating curve coefficients to fine-tune your heating system
-- Heating curve recommendation with a suggested coefficient, learned from a week of steady heating after sunset, only while the room the boiler heats for holds its target, and weighed per day so one stormy day cannot skew it. Each day also shows its median wind speed, so you can see how wind changes the heat your house needs. Over months of mixed weather it learns a calm-weather coefficient and how much more heat every 10 km/h of wind costs, and from at least six days with wind it shows a typical coefficient: what your house needs at its usual wind, over up to 120 days, and the steadiest figure to set the curve to
+- Heating curve recommendation with a suggested coefficient, learned from up to four weeks of steady heating after sunset, only while the room the boiler heats for holds its target. It needs at least five evenings, weighs each evening once so a stormy one cannot skew it, and only suggests a change when two thirds of the evenings point the same way; otherwise it says to hold. Each day also shows its median wind speed, so you can see how wind changes the heat your house needs. Over months of mixed weather it learns a calm-weather coefficient and how much more heat every 10 km/h of wind costs, and from at least six days with wind it shows a typical coefficient: what your house needs at its usual wind, over up to 120 days, and the steadiest figure to set the curve to
 - Rooms-only mode for homes without a main room, where the rooms alone decide when the boiler runs
 - Target temperature step for adjusting the temperature in smaller increments
 - Presets for different modes such as Away, Sleep, Home, Comfort and Activity, with their own temperatures per room
@@ -525,7 +525,7 @@ Keeps a daily history of the boiler and raises a repair issue for slow pressure 
 
 ## Seasonal Curve Coefficient
 
-Where the heating curve recommendation looks at the last week, this looks at up to 180 days of steady heating. Its attributes show the coefficient per outside temperature band, and `curve_mismatch` turns on when no single coefficient suits both cold and mild weather.
+Where the heating curve recommendation looks at the last four weeks, this looks at up to 180 days of steady heating. Its attributes show the coefficient per outside temperature band, and `curve_mismatch` turns on when no single coefficient suits both cold and mild weather.
 
 ---
 

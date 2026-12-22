@@ -12,24 +12,26 @@ from custom_components.sat.heating_curve import (
     NightClass,
     NightClassBias,
     RECOMMENDATION_COEFFICIENT_SETTLE_SECONDS,
+    RECOMMENDATION_HIGH_CONFIDENCE_DAYS,
     RECOMMENDATION_MINIMUM_DAILY_SAMPLES,
     RECOMMENDATION_MINIMUM_DAYS,
-    RECOMMENDATION_MINIMUM_SAMPLES,
     RECOMMENDATION_SAMPLE_INTERVAL_SECONDS,
-    RECOMMENDATION_WINDOW_SECONDS,
+    RECOMMENDATION_SAMPLE_WINDOW_SECONDS,
+    RECOMMENDATION_WINDOW_DAYS,
     STORAGE_SAVE_INTERVAL_SECONDS,
 )
 from custom_components.sat.helpers import timestamp, weighted_median
 from custom_components.sat.types import HeatingCurveConfidence, HeatingCurveRecommendation, HeatingSystem, NightWind
 from custom_components.sat.wind import WindHistory, WindReading
+from custom_components.sat.wind_sensitivity import WindDay
 
 DAY_SECONDS = 24 * 60 * 60
 SHAPE = HeatingCurve.calculate(21.0, 5.0)
-START = timestamp() - RECOMMENDATION_WINDOW_SECONDS + 2 * DAY_SECONDS
+START = timestamp() - RECOMMENDATION_SAMPLE_WINDOW_SECONDS + 2 * DAY_SECONDS
 RECENT = START + FLOW_ERROR_WINDOW_SECONDS + DAY_SECONDS
 
 
-def _fill(advisor: HeatingCurveAdvisor, correction: float, *, days: int = RECOMMENDATION_MINIMUM_DAYS, count: int = RECOMMENDATION_MINIMUM_SAMPLES, shape: float = SHAPE, start_day: int = 0) -> None:
+def _fill(advisor: HeatingCurveAdvisor, correction: float, *, days: int = RECOMMENDATION_MINIMUM_DAYS, count: int = RECOMMENDATION_MINIMUM_DAILY_SAMPLES, shape: float = SHAPE, start_day: int = 0) -> None:
     for day in range(start_day, start_day + days):
         for index in range(count):
             advisor.record(HeatingCurveAdviceSample(
@@ -94,7 +96,7 @@ def test_sustained_positive_correction_recommends_increase():
     assert advice.median_raw_correction == 5.0
     assert advice.estimated_coefficient == round(1.8 + 4 * 5.0 / SHAPE, 1)
     assert advice.suggested_coefficient == 2.7
-    assert list(advice.daily_coefficients.values()) == [advice.estimated_coefficient, advice.estimated_coefficient]
+    assert list(advice.daily_coefficients.values()) == [advice.estimated_coefficient] * RECOMMENDATION_MINIMUM_DAYS
 
 
 def test_sustained_negative_correction_recommends_decrease():
@@ -143,21 +145,87 @@ def test_small_coefficient_keeps_minimum_step():
 
 def test_one_stormy_day_does_not_dominate():
     advisor = HeatingCurveAdvisor(coefficient=1.8)
-    _fill(advisor, 0.1, days=3)
-    _fill(advisor, 8.0, days=1, start_day=3)
+    _fill(advisor, 0.1, days=4)
+    _fill(advisor, 8.0, days=1, start_day=4)
 
     advice = advisor.advice
 
     assert advice.recommendation is HeatingCurveRecommendation.HOLD
     assert advice.confidence is HeatingCurveConfidence.MEDIUM
-    assert advice.sample_days == 4
+    assert advice.sample_days == 5
 
 
 def test_consistent_days_give_high_confidence():
     advisor = HeatingCurveAdvisor(coefficient=1.8)
-    _fill(advisor, 5.0, days=3)
+    _fill(advisor, 5.0, days=RECOMMENDATION_HIGH_CONFIDENCE_DAYS)
 
     assert advisor.advice.confidence is HeatingCurveConfidence.HIGH
+
+
+def test_change_needs_two_thirds_of_the_days_to_agree():
+    advisor = HeatingCurveAdvisor(coefficient=1.8)
+    _fill(advisor, 5.0, days=3)
+    _fill(advisor, 0.1, days=2, start_day=3)
+
+    advice = advisor.advice
+
+    assert advice.recommendation is HeatingCurveRecommendation.HOLD
+    assert advice.confidence is HeatingCurveConfidence.LOW
+    assert advice.suggested_coefficient == 1.8
+    assert advice.estimated_coefficient == round(1.8 + 4 * 5.0 / SHAPE, 1)
+
+    _fill(advisor, 5.0, days=1, start_day=5)
+
+    assert advisor.advice.recommendation is HeatingCurveRecommendation.INCREASE
+
+
+def test_days_outlive_their_samples():
+    advisor = HeatingCurveAdvisor(coefficient=1.8)
+    _fill(advisor, 5.0, days=14)
+
+    assert advisor.advice.sample_days == 14
+    assert advisor.advice.sample_count == 14 * RECOMMENDATION_MINIMUM_DAILY_SAMPLES
+    assert len(advisor._samples) < advisor.advice.sample_count
+
+
+def test_days_past_the_window_are_dropped():
+    advisor = HeatingCurveAdvisor(coefficient=1.8)
+    _fill(advisor, 5.0, days=RECOMMENDATION_WINDOW_DAYS + 5)
+
+    assert advisor.advice.sample_days == RECOMMENDATION_WINDOW_DAYS
+
+
+async def test_advisor_persists_days_and_keeps_them_over_another_coefficient(hass):
+    advisor = HeatingCurveAdvisor(coefficient=1.8)
+    await advisor.async_added_to_hass(hass, "entry13")
+    _fill(advisor, 5.0, days=5, start_day=-14)
+    _fill(advisor, 5.0, days=1)
+    await advisor._store.async_save(advisor._data_to_save())
+
+    changed = HeatingCurveAdvisor(coefficient=2.4)
+    await changed.async_added_to_hass(hass, "entry13")
+
+    assert changed.advice.sample_days == 6
+    assert changed.advice.daily_coefficients == advisor.advice.daily_coefficients
+    assert changed.advice.estimated_coefficient == 3.0
+
+
+def test_adopted_days_count_without_replacing_own_days():
+    advisor = HeatingCurveAdvisor(coefficient=1.8)
+    _fill(advisor, 5.0, days=1)
+    [own_day] = advisor.advice.daily_coefficients
+    recent = [HeatingCurveAdvisor._day(timestamp() - days * DAY_SECONDS) for days in range(10, 14)]
+    old = HeatingCurveAdvisor._day(timestamp() - (RECOMMENDATION_WINDOW_DAYS + 1) * DAY_SECONDS)
+
+    advisor.adopt_days([WindDay(date=day, wind_speed=10.0, coefficient=2.5, sample_count=60) for day in (*recent, own_day, old)])
+
+    advice = advisor.advice
+
+    assert old not in advice.daily_coefficients
+    assert advice.daily_coefficients[own_day] == 3.0
+    assert advice.sample_days == 5
+    assert advice.estimated_coefficient == 2.5
+    assert advice.recommendation is HeatingCurveRecommendation.INCREASE
 
 
 def test_disagreeing_days_give_low_confidence():
@@ -166,6 +234,7 @@ def test_disagreeing_days_give_low_confidence():
     _fill(advisor, -5.0, days=1, start_day=1)
     _fill(advisor, 5.0, days=1, start_day=2)
     _fill(advisor, -5.0, days=1, start_day=3)
+    _fill(advisor, 0.0, days=1, start_day=4)
 
     advice = advisor.advice
 
@@ -178,7 +247,7 @@ def test_cold_weather_samples_outweigh_mild_weather_samples():
     cold_shape = HeatingCurve.calculate(21.0, -5.0)
 
     for day in range(RECOMMENDATION_MINIMUM_DAYS):
-        for index in range(RECOMMENDATION_MINIMUM_SAMPLES // 2):
+        for index in range(RECOMMENDATION_MINIMUM_DAILY_SAMPLES):
             cold = index % 2 == 0
             advisor.record(HeatingCurveAdviceSample(
                 shape=cold_shape if cold else SHAPE,
@@ -215,7 +284,7 @@ def test_window_prunes_old_samples():
     advisor = HeatingCurveAdvisor(coefficient=1.8)
     _fill(advisor, 5.0, days=1)
 
-    advisor.record(HeatingCurveAdviceSample(shape=SHAPE, timestamp=START + RECOMMENDATION_WINDOW_SECONDS * 2, correction=5.0))
+    advisor.record(HeatingCurveAdviceSample(shape=SHAPE, timestamp=START + RECOMMENDATION_WINDOW_DAYS * 2 * DAY_SECONDS, correction=5.0))
 
     assert advisor.advice.sample_count == 1
 
@@ -228,7 +297,7 @@ def test_advice_is_cached_until_the_next_sample():
 
     assert advisor.advice is first
 
-    advisor.record(HeatingCurveAdviceSample(shape=SHAPE, timestamp=START + RECOMMENDATION_WINDOW_SECONDS, correction=5.0))
+    advisor.record(HeatingCurveAdviceSample(shape=SHAPE, timestamp=START + RECOMMENDATION_SAMPLE_WINDOW_SECONDS, correction=5.0))
 
     assert advisor.advice is not first
 
@@ -421,7 +490,7 @@ async def test_first_install_samples_without_settling(hass):
 
 def test_mild_weather_never_earns_more_than_low_confidence():
     advisor = HeatingCurveAdvisor(coefficient=1.8)
-    _fill(advisor, 5.0, days=3, shape=4.35)
+    _fill(advisor, 5.0, days=RECOMMENDATION_HIGH_CONFIDENCE_DAYS, shape=4.35)
 
     advice = advisor.advice
 

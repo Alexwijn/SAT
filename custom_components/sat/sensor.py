@@ -22,7 +22,7 @@ from .demand_control import SatDemandControl
 from .entity import SatDemandControlEntity, SatEntity, SatHeatingControlEntity
 from .entry_data import SatConfig, SatMode, get_entry_data
 from .heating_control import SatHeatingControl
-from .heating_curve import RECOMMENDATION_MINIMUM_DAYS, RECOMMENDATION_MINIMUM_SAMPLES, RECOMMENDATION_WINDOW_SECONDS
+from .heating_curve import RECOMMENDATION_MINIMUM_DAYS, RECOMMENDATION_MINIMUM_SAMPLES, RECOMMENDATION_WINDOW_DAYS
 from .seasonal_curve import MINIMUM_DAYS as SEASONAL_MINIMUM_DAYS, MINIMUM_HOURS as SEASONAL_MINIMUM_HOURS
 from .helpers import float_value, timestamp
 from .preheat import BAND_WIDTH_CELSIUS, PreheatEstimate, PreheatEvaluator
@@ -952,7 +952,7 @@ class SatHeatingCurveRecommendationSensor(SatDemandControlEntity, SensorEntity):
         return {
             "confidence": advice.confidence.value if advice.confidence is not None else None,
 
-            "window_days": RECOMMENDATION_WINDOW_SECONDS // (24 * 60 * 60),
+            "window_days": RECOMMENDATION_WINDOW_DAYS,
             "minimum_days": RECOMMENDATION_MINIMUM_DAYS,
             "minimum_samples": RECOMMENDATION_MINIMUM_SAMPLES,
 

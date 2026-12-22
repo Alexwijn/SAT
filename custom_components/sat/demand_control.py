@@ -462,6 +462,7 @@ class SatDemandControl:
         await self.pid.async_added_to_hass(self._hass, entity_id, self._coordinator.id)
         await self._curve_advisor.async_added_to_hass(self._hass, self._config.entry_id)
         await self._wind_sensitivity.async_added_to_hass(self._hass, self._config.entry_id)
+        self._curve_advisor.adopt_days(self._wind_sensitivity.days)
         self._cancel_wind_backfill = async_call_later(self._hass, WIND_HISTORY_STARTUP_DELAY_SECONDS, self._async_backfill_curve_advisor_wind)
         await self._seasonal_curve.async_added_to_hass(self._hass)
         await self._room_balance.async_added_to_hass(self._hass)

@@ -4,7 +4,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from custom_components.sat.heating_curve import HeatingCurve, HeatingCurveAdviceSample, HeatingCurveAdvisor, RECOMMENDATION_MINIMUM_DAILY_SAMPLES, RECOMMENDATION_SAMPLE_INTERVAL_SECONDS, RECOMMENDATION_WINDOW_SECONDS
+from custom_components.sat.heating_curve import HeatingCurve, HeatingCurveAdviceSample, HeatingCurveAdvisor, RECOMMENDATION_MINIMUM_DAILY_SAMPLES, RECOMMENDATION_SAMPLE_INTERVAL_SECONDS, RECOMMENDATION_SAMPLE_WINDOW_SECONDS
 from custom_components.sat.helpers import timestamp
 from custom_components.sat.wind import WindReading
 from custom_components.sat.wind_sensitivity import (
@@ -144,7 +144,7 @@ async def test_monitor_persists_and_restores_its_days(hass):
 def test_advisor_days_carry_the_absolute_coefficient_and_wind():
     advisor = HeatingCurveAdvisor(coefficient=2.0)
     shape = HeatingCurve.calculate(21.0, 5.0)
-    start = timestamp() - RECOMMENDATION_WINDOW_SECONDS + 2 * 24 * 60 * 60
+    start = timestamp() - RECOMMENDATION_SAMPLE_WINDOW_SECONDS + 2 * 24 * 60 * 60
 
     for index in range(RECOMMENDATION_MINIMUM_DAILY_SAMPLES):
         advisor.record(HeatingCurveAdviceSample(
@@ -164,7 +164,7 @@ def test_advisor_days_carry_the_absolute_coefficient_and_wind():
 def test_advisor_days_without_wind_are_left_out():
     advisor = HeatingCurveAdvisor(coefficient=2.0)
     shape = HeatingCurve.calculate(21.0, 5.0)
-    start = timestamp() - RECOMMENDATION_WINDOW_SECONDS + 2 * 24 * 60 * 60
+    start = timestamp() - RECOMMENDATION_SAMPLE_WINDOW_SECONDS + 2 * 24 * 60 * 60
 
     for index in range(RECOMMENDATION_MINIMUM_DAILY_SAMPLES):
         advisor.record(HeatingCurveAdviceSample(shape=shape, correction=1.0, timestamp=start + index * RECOMMENDATION_SAMPLE_INTERVAL_SECONDS))
