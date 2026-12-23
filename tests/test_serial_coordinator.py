@@ -7,6 +7,7 @@ from unittest.mock import Mock
 import pytest
 from homeassistant.exceptions import ConfigEntryNotReady
 from pyotgw.pyotgw import process_statusfields_v4
+from pyotgw.vars import BOILER, DATA_RETURN_WATER_TEMP, DEFAULT_STATUS
 from serial import SerialException
 
 from custom_components.sat.const import CONF_DEVICE, CONF_MODE, CONF_SIMULATION, OPTIONS_DEFAULTS
@@ -148,6 +149,15 @@ async def test_release_is_skipped_in_simulation(hass, serial_gateway_monkeypatch
     await coordinator.async_release()
 
     assert serial_gateway_monkeypatch["instance"].reset_calls == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("reported", "expected"), [(35.5, 35.5), (0.0, None), (-1.0, None), (float("nan"), None), (None, None)])
+async def test_return_temperature_reads_a_non_positive_value_as_missing(hass, serial_gateway_monkeypatch, reported, expected):
+    coordinator = SatSerialCoordinator(hass, _make_serial_config())
+    coordinator.async_set_updated_data({**DEFAULT_STATUS, BOILER: {DATA_RETURN_WATER_TEMP: reported}})
+
+    assert coordinator.return_temperature == expected
 
 
 @pytest.mark.asyncio
