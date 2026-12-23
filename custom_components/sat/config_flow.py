@@ -934,7 +934,7 @@ class SatOptionsFlowHandler(config_entries.OptionsFlow):
         schema_entries.append((vol.Required(CONF_SOLAR_GAIN_COMPENSATION, default=options[CONF_SOLAR_GAIN_COMPENSATION]), bool))
         schema_entries.append((vol.Required(CONF_SOLAR_GAIN_FREEZE_INTEGRAL, default=options[CONF_SOLAR_GAIN_FREEZE_INTEGRAL]), bool))
 
-        supports_modulation = self._config_entry.data.get(CONF_MODE) in [SatMode.MQTT_OPENTHERM, SatMode.SERIAL, SatMode.SIMULATOR]
+        supports_modulation = self._config_entry.data.get(CONF_MODE) in [SatMode.MQTT_OPENTHERM, SatMode.SERIAL, SatMode.ESPHOME, SatMode.SIMULATOR]
         if supports_modulation or self._config_entry.data.get(CONF_SETPOINT_ENTITY_ID) is not None:
             schema_entries.append((vol.Required(CONF_FORCE_PULSE_WIDTH_MODULATION, default=options[CONF_FORCE_PULSE_WIDTH_MODULATION]), bool))
 

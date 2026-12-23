@@ -428,21 +428,21 @@ A `sensor_temperature_id` attribute on the climate entity does the same and keep
 - *Send room temperature and close early*: A valve is also closed when a room has an open window recognised from a temperature drop, and when a warm-up with *Residual heat compensation* is close enough to the target for the stored heat to finish it. This is done by reporting a temperature 2 °C above the setpoint, which makes the valve's own control close it. The room does not count as asking for heat in the meantime. This lasts until the room reaches its target, and never longer than an hour.
 - *Set valve opening where possible*: Valves that take an opening are closed directly, and are opened by the share of heat their room needs next to the room that needs the most: the neediest room is fully open and the others less. Valves that cannot be positioned are handled as in the previous choice. This choice is experimental.
 
-*Force Pulse Width Modulation*: Force PWM mode on (only available for OpenTherm MQTT/Serial and for Home Assistant Entities with a Setpoint entity).
+*Force Pulse Width Modulation*: Force PWM mode on (only available for OpenTherm MQTT/Serial/ESPHome and for Home Assistant Entities with a Setpoint entity).
 
 *Target Temperature Step*: SAT climate entity room setpoint step.
 
 *Climate Valve Offset*: How far the target temperature of a climate valve has to be above its current temperature before SAT treats the valve as open.
 
-*Maximum Relative Modulation*: The user is able to control the maximum relative modulation that the boiler will operate (only available for OpenTherm MQTT/Serial).
+*Maximum Relative Modulation*: The user is able to control the maximum relative modulation that the boiler will operate (only available for OpenTherm MQTT/Serial/ESPHome).
 
-*Minimum Consumption*: The user can find this value at the boiler's manual. SAT uses this value in order to calculate the instant gas consumption (only available for OpenTherm MQTT/Serial).
+*Minimum Consumption*: The user can find this value at the boiler's manual. SAT uses this value in order to calculate the instant gas consumption (only available for OpenTherm MQTT/Serial/ESPHome).
 
-*Maximum Consumption*: The user can find this value at the boiler's manual. SAT uses this value in order to calculate the instant gas consumption (only available for OpenTherm MQTT/Serial).
+*Maximum Consumption*: The user can find this value at the boiler's manual. SAT uses this value in order to calculate the instant gas consumption (only available for OpenTherm MQTT/Serial/ESPHome).
 
-*Flame-off Setpoint Offset*: While the flame is off during PWM, SAT holds a temporary setpoint at the return temperature plus this offset (only available for OpenTherm MQTT/Serial).
+*Flame-off Setpoint Offset*: While the flame is off during PWM, SAT holds a temporary setpoint at the return temperature plus this offset (only available for OpenTherm MQTT/Serial/ESPHome).
 
-*Modulation Suppression*: After the flame comes on during PWM, SAT can lower the flow setpoint to keep the boiler at a low modulation. Related settings (only available for OpenTherm MQTT/Serial):
+*Modulation Suppression*: After the flame comes on during PWM, SAT can lower the flow setpoint to keep the boiler at a low modulation. Related settings (only available for OpenTherm MQTT/Serial/ESPHome):
 - *Modulation Suppression Delay*: The time after flame-on before the suppression can apply.
 - *Modulation Suppression Offset*: How much the flow setpoint is lowered during suppression.
 
