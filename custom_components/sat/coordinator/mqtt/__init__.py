@@ -6,6 +6,7 @@ from typing import Any, Callable, Optional
 
 from homeassistant.components import mqtt
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.storage import Store
 
 from .. import SatDataUpdateCoordinator
@@ -62,7 +63,15 @@ class SatMqttCoordinator(SatDataUpdateCoordinator):
             self._was_offline = True
 
     async def async_resynchronize(self) -> None:
-        """Repeat what a gateway forgets while it is offline."""
+        """Repeat what a gateway forgets while it is offline, or leave that for when it next returns."""
+        try:
+            await self._async_repeat_commands()
+        except HomeAssistantError as error:
+            self._was_offline = True
+            _LOGGER.warning("Could not bring the gateway up to date: %s", error)
+
+    async def _async_repeat_commands(self) -> None:
+        """Repeat the boot commands."""
         await self.boot()
 
     @staticmethod
@@ -97,7 +106,7 @@ class SatMqttCoordinator(SatDataUpdateCoordinator):
                 self._create_message_handler(key)
             ))
 
-        await self.boot()
+        await self.async_resynchronize()
 
         await super().async_added_to_hass(hass)
 
@@ -198,13 +207,10 @@ class SatMqttCoordinator(SatDataUpdateCoordinator):
         if self._config.simulation.enabled:
             return
 
-        try:
-            await mqtt.async_publish(hass=self.hass, topic=topic, payload=payload, qos=1)
+        await mqtt.async_publish(hass=self.hass, topic=topic, payload=payload, qos=1)
 
-            # Add a small delay to allow processing of the message
-            await asyncio.sleep(wait_time)
-        except Exception as error:
-            _LOGGER.error("Failed to publish MQTT command. Error: %s", error)
+        # Add a small delay to allow processing of the message
+        await asyncio.sleep(wait_time)
 
     def _build_publish_topic(self, suffix: Optional[str] = None) -> str:
         base_topic = self._get_topic_for_publishing()

@@ -10,7 +10,7 @@ from typing import Any, Callable, Optional, Union
 from homeassistant.components.climate import DOMAIN as CLIMATE_DOMAIN, HVACAction, HVACMode
 from homeassistant.const import ATTR_TEMPERATURE, EVENT_HOMEASSISTANT_STARTED, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import CoreState, Event, EventStateChangedData, HassJob, HomeAssistant, State, callback
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_call_later, async_track_state_change_event, async_track_time_interval
@@ -1043,6 +1043,9 @@ class SatDemandControl:
             await self._async_control_heating(time)
         except TimeoutError:
             _LOGGER.warning("Commands to the boiler of %s timed out.", self._id)
+            return
+        except HomeAssistantError as error:
+            _LOGGER.warning("Commands to the boiler of %s failed: %s", self._id, error)
             return
 
         self._watchdog.completed(timestamp())

@@ -287,9 +287,9 @@ class SatOpenThermMqttCoordinator(SatMqttCoordinator):
 
         await super().async_set_control_max_setpoint(value)
 
-    async def async_resynchronize(self) -> None:
+    async def _async_repeat_commands(self) -> None:
         """Repeat the boot commands and the settings made since starting."""
-        await super().async_resynchronize()
+        await super()._async_repeat_commands()
 
         for command in list(self._settings.values()):
             await self._publish_command(command)
