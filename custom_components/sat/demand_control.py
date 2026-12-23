@@ -489,6 +489,9 @@ class SatDemandControl:
     @callback
     def _start_controlling(self, _event: Optional[Event] = None) -> None:
         """Start the controllers, their timers and the control loop."""
+        if not self._started:
+            return
+
         self._update_heating_curves()
         self._register_event_listeners()
 
