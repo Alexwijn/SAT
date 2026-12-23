@@ -12,6 +12,7 @@ from serial import SerialException
 
 from .. import SatDataUpdateCoordinator
 from ...entry_data import SatConfig
+from ...helpers import float_value
 from ...types import HeaterState
 
 _LOGGER: logging.Logger = logging.getLogger(__name__)
@@ -121,8 +122,8 @@ class SatSerialCoordinator(SatDataUpdateCoordinator):
 
     @property
     def return_temperature(self) -> Optional[float]:
-        if (value := self.get(DATA_RETURN_WATER_TEMP)) is not None:
-            return float(value)
+        if (value := float_value(self.get(DATA_RETURN_WATER_TEMP))) is not None and value > 0:
+            return value
 
         return super().return_temperature
 

@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
+from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.sat.const import CONF_DEVICE, CONF_MODE, CONF_MQTT_TOPIC, CONF_SIMULATION, OPTIONS_DEFAULTS
 from custom_components.sat.coordinator.mqtt.opentherm import (
@@ -413,3 +414,26 @@ async def test_online_without_an_outage_resends_nothing(hass, coordinator, monke
 
 async def test_availability_is_read_from_the_root_of_the_gateway(coordinator):
     assert coordinator._get_topic_for_availability() == f"{coordinator._topic}/value/{coordinator.id}"
+
+
+async def test_failed_publish_is_raised(coordinator, monkeypatch):
+    monkeypatch.setattr("custom_components.sat.coordinator.mqtt.mqtt.async_publish", AsyncMock(side_effect=HomeAssistantError("not connected")))
+
+    with pytest.raises(HomeAssistantError):
+        await coordinator.async_set_control_setpoint(40.0)
+
+    assert coordinator._requested_setpoint is None
+
+
+async def test_failed_resynchronization_is_repeated_on_return(hass, coordinator, monkeypatch):
+    monkeypatch.setattr(coordinator, "_publish_command", AsyncMock(side_effect=HomeAssistantError("not connected")))
+
+    await coordinator.async_resynchronize()
+
+    calls = []
+    monkeypatch.setattr(coordinator, "_publish_command", AsyncMock(side_effect=lambda *a, **kw: calls.append(a[0])))
+
+    coordinator._handle_availability_message(_message("online"))
+    await hass.async_block_till_done()
+
+    assert calls[:3] == ["PM=3", "PM=15", "PM=48"]

@@ -12,6 +12,7 @@ from custom_components.sat.const import (
     CONF_AUTOMATIC_GAINS,
     CONF_DEVICE,
     CONF_FLAME_ENTITY_ID,
+    CONF_FLAME_OFF_SETPOINT_OFFSET_CELSIUS,
     CONF_FLOW_TEMPERATURE_ENTITY_ID,
     CONF_FORCE_PULSE_WIDTH_MODULATION,
     CONF_HEAT_SOURCE,
@@ -21,6 +22,8 @@ from custom_components.sat.const import (
     CONF_MANUFACTURER,
     CONF_MINIMUM_SETPOINT,
     CONF_MODE,
+    CONF_MODULATION_SUPPRESSION_DELAY_SECONDS,
+    CONF_MODULATION_SUPPRESSION_OFFSET_CELSIUS,
     CONF_NAME,
     CONF_OUTSIDE_SENSOR_ENTITY_ID,
     CONF_OVERSHOOT_PROTECTION,
@@ -291,6 +294,15 @@ async def _advanced_options(hass, data: dict) -> set[str]:
 
 async def test_advanced_options_offer_residual_heat_compensation(hass):
     assert CONF_RESIDUAL_HEAT_COMPENSATION in await _advanced_options(hass, {})
+
+
+async def test_esphome_offers_the_modulation_options(hass):
+    options = await _advanced_options(hass, {CONF_MODE: SatMode.ESPHOME})
+
+    assert CONF_FORCE_PULSE_WIDTH_MODULATION in options
+    assert CONF_FLAME_OFF_SETPOINT_OFFSET_CELSIUS in options
+    assert CONF_MODULATION_SUPPRESSION_DELAY_SECONDS in options
+    assert CONF_MODULATION_SUPPRESSION_OFFSET_CELSIUS in options
 
 
 async def test_entities_with_a_setpoint_offer_forced_pulse_width_modulation(hass):

@@ -430,6 +430,9 @@ class SatClimate(SatEntity, ClimateEntity, RestoreEntity):
     @callback
     def _on_home_assistant_started(self, _event: Event) -> None:
         """Start listening once Home Assistant is up."""
+        if not self._demand_control.started:
+            return
+
         self._register_event_listeners()
 
     def _register_event_listeners(self) -> None:
