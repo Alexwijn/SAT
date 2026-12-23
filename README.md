@@ -17,8 +17,8 @@ The Smart Autotune Thermostat, or SAT for short, is a custom component for Home 
 - [DIYLess](https://diyless.com/) Master OpenTherm Shield
 - [Ihor Melnyk's](http://ihormelnyk.com/opentherm_adapter) OpenTherm adapter
 - [Jiří Praus'](https://www.tindie.com/products/jiripraus/opentherm-gateway-arduino-shield/) OpenTherm Gateway Arduino Shield
-- [EMS-ESP](https://emsesp.github.io/docs/) (MQTT, for Bosch, Junkers, Buderus systems)
-- [OTThing](https://otthing.com/) (MQTT)
+- [EMS-ESP](https://docs.emsesp.org/) (MQTT, for Bosch, Junkers, Buderus systems)
+- [OTThing](https://github.com/Phunkafizer/OT-Thing) (MQTT)
 
 It can also function as a PID ON/OFF thermostat, providing advanced temperature control based on Outside Temperature compensation and the Proportional-Integral-Derivative (PID) algorithm. Unlike other thermostat components, SAT supports automatic gain tuning and heating curve coefficients. This capability allows it to determine the optimal setpoint for your boiler without any manual intervention.
 
@@ -128,7 +128,7 @@ SAT is configured using a config flow. After installation, go to the Integration
         - Device
 
 > [!Important]
-> SAT communicates with the ESPHome device directly via the native API. It discovers entities by their `object_id`, which ESPHome derives from the entity's `id` (or `name` when no explicit `id` is set). The ESPHome yaml must produce the exact `object_id` values shown below, otherwise SAT will not be able to discover them.
+> SAT communicates with the ESPHome device directly via the native API. It discovers entities by their `object_id`, which ESPHome derives from the entity's `name`. The ESPHome yaml must produce the exact `object_id` values shown below, otherwise SAT will not be able to discover them.
 <details>
 <summary>ESPHome minimal yaml configuration</summary>
 
@@ -184,6 +184,8 @@ sensor:
       name: t_dhw_set_ub
     ch_pressure:
       name: ch_pressure
+    oem_fault_code:
+      name: oem_fault_code
 
 binary_sensor:
   - platform: opentherm
@@ -193,6 +195,8 @@ binary_sensor:
       name: dhw_active
     ch_active:
       name: ch_active
+    fault_indication:
+      name: fault_indication
 
 switch:
   - platform: opentherm
@@ -336,7 +340,7 @@ For underfloor installations, the recommended max water setpoint is 50 °C. To p
 *Heating Curve Coefficient*:
 The heating curve coefficient is a configurable parameter in SAT that allows you to adjust the relationship between the outdoor temperature and the heating system output. This is useful for optimizing the heating system's performance in different weather conditions, as it allows you to adjust how much heat the system delivers as the outdoor temperature changes. By tweaking this parameter, you can achieve a more efficient and comfortable heating system.
 
-When you change the coefficient, SAT takes the flow temperature the curve now adds or drops out of the correction the PID had built up, so the boiler setpoint carries on where it was instead of jumping. The heating curve recommendation keeps its week of samples across the change and resumes after three hours.
+When you change the coefficient, SAT takes the flow temperature the curve now adds or drops out of the correction the PID had built up, so the boiler setpoint carries on where it was instead of jumping. The heating curve recommendation keeps the evenings it has collected and resumes after three hours.
 
 Heating curve reference graphs:
 
@@ -380,7 +384,7 @@ Predefined temperature settings for different scenarios or activities: Home, Com
 *Synchronize climates with preset*: When a preset is selected, also set the rooms. In rooms-only mode this is always the case.
 
 ## Room Presets tab:
-Pick a room, tick the presets it has its own temperature for and set them. The Home temperature is the room's normal target; presets that are not ticked follow it with one rule: a preset only ever lowers the room, relative to its home temperature and never below the house-wide preset, and never raises it. So with Home 21, Sleep 19 and Comfort 23 a bedroom with a home temperature of 18 stays at 18 during Sleep and Comfort and goes to 16 when Away, while a kitchen at 21 goes to 19 and 16. Give the living room its own Comfort value to let it rise, or tick *Leave this room alone* for a room presets must never touch. A room without its own Home temperature uses the house Home temperature. On the first start after this version SAT fills in the home temperatures it had remembered for your rooms.
+Pick a room, tick the presets it has its own temperature for and set them. The Home temperature is the room's normal target; presets that are not ticked follow it with one rule: a preset only ever lowers the room, relative to its home temperature and never below the house-wide preset, and never raises it. So with Home 21, Sleep 19 and Comfort 23 a bedroom with a home temperature of 18 stays at 18 during Sleep and Comfort and goes to 16 when Away, while a kitchen at 21 goes to 19 and 16. Give the living room its own Comfort value to let it rise, or tick *Leave this room alone* for a room presets must never touch. A room without its own Home temperature uses the house Home temperature. When upgrading from a version without room presets, the home temperatures remembered for your rooms are filled in.
 
 ## Room Sensors tab:
 Choose a temperature sensor for every room and for every radiator of the main room. The temperature of that room is then read from the sensor and no longer from the climate entity, which usually measures next to the radiator and in coarser steps. Leave a room empty to keep using its climate entity. The sensor is also what *Valve Control* sends to the valve of that room.
@@ -440,7 +444,7 @@ A `sensor_temperature_id` attribute on the climate entity does the same and keep
 
 *Maximum Consumption*: The user can find this value at the boiler's manual. SAT uses this value in order to calculate the instant gas consumption (only available for OpenTherm MQTT/Serial/ESPHome).
 
-*Flame-off Setpoint Offset*: While the flame is off during PWM, SAT holds a temporary setpoint at the return temperature plus this offset (only available for OpenTherm MQTT/Serial/ESPHome).
+*Flame-off Setpoint Offset*: While the flame is off during PWM, SAT holds a temporary setpoint at the return temperature plus this offset. The flow temperature is used when the boiler reports no return temperature (only available for OpenTherm MQTT/Serial/ESPHome).
 
 *Modulation Suppression*: After the flame comes on during PWM, SAT can lower the flow setpoint to keep the boiler at a low modulation. Related settings (only available for OpenTherm MQTT/Serial/ESPHome):
 - *Modulation Suppression Delay*: The time after flame-on before the suppression can apply.
@@ -463,6 +467,7 @@ SAT releases the boiler when it unloads, when Home Assistant stops, and when it 
 - *Outside temperature, rooms, or the inside temperature without a fallback*: SAT repeats its last demand for 10 minutes, then releases the boiler and raises a repair issue until the value returns.
 - *MQTT gateway*: SAT does not trust stored or retained values as proof that a gateway is there. It waits for a live message or, with an OpenTherm Gateway, the online announcement, and follows the offline announcement. A gateway that goes silent without announcing it is not detected.
 - *Home Assistant Entities*: the boiler counts as missing while the Heater, Setpoint, Flame or Flow Temperature entity is unavailable or unknown. An entity that stops updating without becoming unavailable is not detected.
+- *Commands that fail*: when no control cycle has completed for 15 minutes, for example because the MQTT broker cannot be reached, a repair issue is raised until one completes again.
 - *Frost protection* keeps working while SAT is switched off. While the boiler is released, the thermostat or the boiler itself is the only protection.
 
 ---
@@ -493,8 +498,8 @@ These bands are approximate estimates, not a certified rating. A warmer setpoint
 One sensor per room, plus one for the main climate, comparing how each room is supplied with heat. It needs at least 5 days of steady heating and another room to compare with.
 
 - *Balanced*: nothing stands out.
-- *Undersupplied*: the room needs more heat than the rest of the house, raising the flow temperature by about `flow_premium` °C. Check the radiator size, the lockshield balance, and drafts or open doors. Raises a repair issue.
-- *Oversupplied*: the room warms quickly while another room is short. Closing its lockshield a little sends more water to the short room.
+- *Undersupplied*: the room gets too little heat. It shows at least two of these signs, or one while its valve is almost fully open: it needs hotter water than the other rooms, it stays 0.5 °C or more below its target, or it warms up slowly. The `flow_premium` attribute is how many °C the room raises the flow temperature, when that can be measured. Check the radiator size, the lockshield balance, and drafts or open doors. Raises a repair issue.
+- *Oversupplied*: the room warms quickly, or its valve is mostly closed, while another room is short. Closing its lockshield a little sends more water to the short room.
 - *Sensor mismatch*: the room stays cold but its thermostat rarely asks for heat, so it probably reads warmer than the room. Raises a repair issue.
 - *Device fault*: the thermostat reports a valve alarm. Raises a repair issue.
 
