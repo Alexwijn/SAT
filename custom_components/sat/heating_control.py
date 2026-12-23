@@ -307,9 +307,16 @@ class SatHeatingControl:
 
         await self._coordinator.async_set_control_setpoint(self._control_setpoint)
         await self._coordinator.async_set_control_max_relative_modulation(self._relative_modulation_value)
-        await self._coordinator.async_set_heater_state(HeaterState.ON if self._control_setpoint > COLD_SETPOINT else HeaterState.OFF)
+        await self._coordinator.async_set_heater_state(self._heater_state_for(demand))
 
         await self._coordinator.async_control_heating_loop(demand.timestamp)
+
+    def _heater_state_for(self, demand: HeatingDemand) -> HeaterState:
+        """Return the heater state to command."""
+        if demand.heater_state == HeaterState.ON and self.control_mode == CycleControlMode.PWM and self._pwm.status == PWMStatus.ON:
+            return HeaterState.ON
+
+        return HeaterState.ON if self._control_setpoint > COLD_SETPOINT else HeaterState.OFF
 
     def _handle_coordinator_update(self, time: Optional[datetime] = None) -> None:
         """Track device and cycle state on coordinator updates."""

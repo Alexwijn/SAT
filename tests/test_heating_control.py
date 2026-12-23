@@ -241,6 +241,45 @@ async def test_pwm_suppression_setpoint_stays_within_the_limits(hass, coordinato
     assert heating_control.control_setpoint == expected_setpoint
 
 
+@pytest.mark.parametrize("flow_temperature", [21.0, COLD_SETPOINT + 1.0, 24.5])
+async def test_pwm_suppression_keeps_the_heater_on_with_a_cold_flow(hass, coordinator, monkeypatch, flow_temperature):
+    _update_coordinator_config(coordinator)
+
+    heating_control = SatHeatingControl(hass=hass, coordinator=coordinator, config=coordinator._config)
+    _enable_pwm(heating_control, PWMStatus.ON)
+    monkeypatch.setattr(heating_control._pwm, "update", lambda *args, **kwargs: None)
+
+    await coordinator.async_set_heater_state(HeaterState.ON)
+    await coordinator.async_set_boiler_temperature(flow_temperature)
+    heating_control._device_tracker._last_flame_on_at = timestamp() - (
+            OPTIONS_DEFAULTS[CONF_MODULATION_SUPPRESSION_DELAY_SECONDS] + 1
+    )
+
+    heater_state = AsyncMock()
+    monkeypatch.setattr(coordinator, "async_set_heater_state", heater_state)
+
+    await heating_control.update(_make_demand(34.0))
+
+    assert heating_control.control_setpoint == flow_temperature - OPTIONS_DEFAULTS[CONF_MODULATION_SUPPRESSION_OFFSET_CELSIUS]
+    heater_state.assert_awaited_once_with(HeaterState.ON)
+
+
+async def test_pwm_off_phase_switches_the_heater_off(hass, coordinator, monkeypatch):
+    _update_coordinator_config(coordinator)
+
+    heating_control = SatHeatingControl(hass=hass, coordinator=coordinator, config=coordinator._config)
+    _enable_pwm(heating_control, PWMStatus.OFF)
+    monkeypatch.setattr(heating_control._pwm, "update", lambda *args, **kwargs: None)
+
+    heater_state = AsyncMock()
+    monkeypatch.setattr(coordinator, "async_set_heater_state", heater_state)
+
+    await heating_control.update(_make_demand(34.0))
+
+    assert heating_control.control_setpoint == MINIMUM_SETPOINT
+    heater_state.assert_awaited_once_with(HeaterState.OFF)
+
+
 async def test_pwm_flame_off_return_offset(hass, monkeypatch, coordinator):
     _update_coordinator_config(coordinator)
     monkeypatch.setattr(type(coordinator), "return_temperature", property(lambda self: 30.0))
